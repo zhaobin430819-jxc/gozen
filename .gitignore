@@ -1,0 +1,11 @@
+/bin/
+/run/
+/configs/*/*.yaml
+!/configs/*/*.example.yaml
+!/configs/*/dev.yaml
+!/configs/*/test.yaml
+!/configs/*/prod.yaml
+.env
+*.log
+*.pid
+*.pid.lock

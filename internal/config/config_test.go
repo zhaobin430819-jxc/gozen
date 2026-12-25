@@ -1,0 +1,104 @@
+package config
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func write(t *testing.T, file, body string) {
+	t.Helper()
+	if err := os.WriteFile(file, []byte(body), 0600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestLoad(t *testing.T) {
+	dir := t.TempDir()
+	first, second := filepath.Join(dir, "one.yaml"), filepath.Join(dir, "two.yaml")
+	write(t, first, "server:\n  addr: localhost:1111\n")
+	write(t, second, "server:\n  addr: localhost:2222\nruntime:\n  pidFile: state/test.pid\n")
+	t.Setenv("WEB_BFF_MYSQL_DSN", "tcp(localhost:3306)/sample")
+	t.Setenv("WEB_BFF_CONFIG", first)
+	t.Setenv("WEB_BFF_ENV", "stage")
+	t.Setenv("WEB_BFF_SERVER_ADDR", "")
+	c, err := Load("web_bff", Options{})
+	if err != nil || c.Server.Addr != "localhost:1111" || c.Env != "stage" || c.Log.Format != "json" {
+		t.Fatal(err)
+	}
+	opts := Options{File: second, Env: "local"}
+	c, err = Load("web_bff", opts)
+	if err != nil || c.Server.Addr != "localhost:2222" || c.Env != "local" || c.Runtime.PIDFile != filepath.Join(dir, "state/test.pid") {
+		t.Fatal(err)
+	}
+	t.Setenv("WEB_BFF_SERVER_ADDR", "localhost:4444")
+	t.Setenv("WEB_BFF_REDIS_PASSWORD", "test-only")
+	t.Setenv("WEB_BFF_SERVER_SHUTDOWN_TIMEOUT", "9s")
+	c, err = Load("web_bff", opts)
+	if err != nil || c.Server.Addr != "localhost:4444" || c.Server.ShutdownTimeout.String() != "9s" || c.Redis.Password != "test-only" || c.Server.Prefix != "/api/web/v1" {
+		t.Fatal(err)
+	}
+}
+
+func TestInvalidConfig(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "bad.yaml")
+	t.Setenv("WEB_BFF_MYSQL_DSN", "")
+	write(t, path, "{}")
+	opts := Options{File: path}
+	if _, err := Load("web_bff", opts); err == nil || !strings.Contains(err.Error(), "MYSQL_DSN") {
+		t.Fatal(err)
+	}
+	t.Setenv("WEB_BFF_MYSQL_DSN", "tcp(localhost:3306)/sample")
+	for _, body := range []string{
+		"unknown: {source: invalid}",
+		"mysql: {dsn: test-secret}", "redis: {password: test-secret}",
+		"server: {shutdownTimeout: 0s}", "mysql: {maxOpen: -1}", "server: {typo: 10}",
+		"cors: {enabled: true, credentials: true, origins: ['*']}",
+	} {
+		write(t, path, body)
+		if _, err := Load("web_bff", opts); err == nil || strings.Contains(err.Error(), "test-secret") {
+			t.Errorf("invalid input %s: %v", body, err)
+		}
+	}
+}
+
+func TestEnvironmentFiles(t *testing.T) {
+	t.Chdir("../..")
+	root, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	addresses := make(map[string]string)
+	for _, name := range []string{"web_bff", "app_bff"} {
+		prefix := strings.ToUpper(name) + "_"
+		for _, key := range []string{"CONFIG", "SERVER_ADDR", "RUNTIME_RUN_DIR", "RUNTIME_PID_FILE", "RUNTIME_LOG_FILE"} {
+			t.Setenv(prefix+key, "")
+		}
+		t.Setenv(prefix+"MYSQL_DSN", "tcp(localhost:3306)/sample")
+		t.Setenv(prefix+"ENV", "test")
+		for _, env := range []string{"dev", "test", "prod"} {
+			opts := Options{Env: env}
+			if env == "test" {
+				// 未传 --env 时，使用当前 BFF 的环境变量。
+				opts.Env = ""
+			}
+			c, err := Load(name, opts)
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := filepath.Join(root, "configs", name, env+".yaml")
+			if c.File != want || c.Env != env {
+				t.Fatalf("配置选择错误，得到 %s (%s)，期望 %s", c.File, c.Env, want)
+			}
+			dir := filepath.Join(root, "run", name, env)
+			if c.Runtime.PIDFile != filepath.Join(dir, name+".pid") || c.Runtime.LogFile != filepath.Join(dir, name+".log") {
+				t.Fatalf("%s 的运行目录不匹配", c.File)
+			}
+			if other, ok := addresses[c.Server.Addr]; ok {
+				t.Fatalf("%s 和 %s 使用相同监听地址", c.File, other)
+			}
+			addresses[c.Server.Addr] = c.File
+		}
+	}
+}

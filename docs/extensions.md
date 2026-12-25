@@ -1,0 +1,251 @@
+# GoZen 扩展能力
+
+## 开发环境快速体验
+
+项目根目录执行以下命令。开发配置启用了 OpenAPI，未指定 `docs.enabled` 时默认关闭。查看 [Swagger UI](http://127.0.0.1:8180/docs)，或将 [OpenAPI 3.0.3 文档](http://127.0.0.1:8180/openapi.json) 导入 Apifox。App 使用端口 8181。文档和静态资源由本地服务提供，无需 CDN。
+
+```sh
+WEB_BFF_MYSQL_ENABLED=false WEB_BFF_REDIS_ENABLED=false go run ./cmd/web_bff serve --env dev
+```
+
+业务路由通过 [Document.Handle](../internal/pkg/openapi/document.go) 同时注册处理器与接口元数据。参考 [Web 路由](../internal/bff/web_bff/router/hello.go) 和 [App 路由](../internal/bff/app_bff/router/hello.go)。支持 Path、Query、JSON、Form、响应 DTO、分组及显式错误列表。按 uri、form、json 标签取字段名，读取 example、required、min、max、oneof。自定义规则及错误描述需要手动补充。直接调用 Gin 注册的路由不进入文档。文档路由在业务中间件之外，生产环境默认关闭。
+
+## 自定义文件与配置优先级
+
+主配置和自定义文件均支持顶层 includes。每个相对路径以声明它的 YAML 文件为基准，同级文件从左到右覆盖，当前文件优先。合并对象时保留未覆盖的字段，列表整体替换。禁止循环包含，嵌套上限 32 层。主配置的运行目录始终相对入口文件解析。部署时记得打包被引用的文件。
+
+```yaml
+includes:
+  - ../common/server.yaml
+  - ../common/cache.yaml
+server:
+  requestTimeout: 8s
+```
+
+独立业务配置由模块在组装时显式加载，路径相对进程工作目录或使用绝对路径。目标需为结构体指针。可选的 Validate() error 在解码后执行，未知字段会报错。配置优先级为已绑定的环境变量、当前文件、包含文件、默认值。需要环境变量覆盖的键要在 Defaults 声明。
+
+```go
+var sms struct {
+    Endpoint string
+    Timeout time.Duration
+}
+err := config.LoadFile("configs/custom/sms.yaml", &sms, config.FileOptions{
+    Defaults: map[string]any{"timeout": "3s", "endpoint": ""},
+    EnvPrefix: "SMS",
+})
+if err != nil {
+    return err
+}
+```
+
+## 配置占位符
+
+主配置和 LoadFile 都在合并 includes 后展开字符串值，支持列表。直接绑定的非空环境变量优先。展开只执行一次，变量值中的 YAML 符号按普通文本处理。includes 路径使用静态文件名。
+
+| 写法 | 变量未设置或为空时 |
+| --- | --- |
+| `${VAR}` | 空字符串 |
+| `${VAR:-default}` | 使用 default |
+| `${VAR:?message}` | 加载失败并显示变量名和 message |
+
+密码与 DSN 字段只接受单个变量引用，禁止明文、拼接和默认值。提示信息应避免包含敏感内容。stop 和 status 只展开运行时配置及 server.shutdownTimeout。
+
+## 命名实例与缓存
+
+原有扁平配置保持有效。一个组件使用命名格式后，所有实例都需放在名字下，省略 default 表示不启动默认实例。不要与同一组件的扁平字段混用。实例名使用小写字母开头，后续可用数字和下划线。各实例使用自己的默认值。
+
+```yaml
+mysql:
+  default:
+    enabled: false
+  orders:
+    enabled: true
+    required: true
+    host: "127.0.0.1"
+    port: "${ORDERS_PORT:-3306}"
+    username: orders
+    password: "${ORDERS_PASSWORD:?请设置订单库密码}"
+    database: orders
+    charset: utf8mb4
+    parseTime: true
+    loc: Local
+    maxOpen: 20
+redis:
+  default:
+    enabled: false
+  session:
+    enabled: true
+    addr: 127.0.0.1:6379
+    db: 1
+cache:
+  driver: multi
+  instance: session
+  ttl: 5m
+  maxEntries: 10000
+```
+
+默认实例继续使用 WEB_BFF_MYSQL_DSN、WEB_BFF_REDIS_PASSWORD。上例对应 WEB_BFF_MYSQL_ORDERS_DSN、WEB_BFF_MYSQL_ORDERS_MAX_OPEN、WEB_BFF_REDIS_SESSION_PASSWORD 和 WEB_BFF_REDIS_SESSION_ADDR。App 将前缀换为 APP_BFF。凭据只从环境读取。非空完整 DSN 优先于结构化连接参数。没有 DSN 时必须填写 username 和 database。上例中 WEB_BFF_MYSQL_ORDERS_PASSWORD 优先于 ORDERS_PASSWORD。
+
+| 实例配置 | 启动与就绪检查 |
+| --- | --- |
+| enabled 为 false | 不创建连接池 |
+| enabled 为 true，required 为 true（默认） | 建连失败终止启动，运行时探测失败返回 503，恢复后重新就绪 |
+| enabled 为 true，required 为 false | 创建连接池后立即在后台探测，默认每 5 秒重试，单次探测超时 2 秒，不参与就绪检查 |
+
+配置错误仍会阻止启动。可选连接池保持同一实例，后台探测仅在状态变化时记录日志。获取连接池成功只表示已注册，调用方仍需处理读写失败。auto 只在未配置或未启用目标 Redis 时选择内存。已选定 Redis 后，连接失败会传回调用方，避免故障期间切换缓存造成数据不一致。
+
+组装时调用 `deps.Resources.MySQL("orders")` 或 `deps.Resources.Redis("session")`，省略名称等同 default，检查返回的 bool。业务只接收所需接口。事务上下文限同一数据库实例使用。
+
+缓存由 `deps.Resources.Cache` 提供。Get、Set、Delete 使用字节切片，未命中返回 cache.ErrMiss。Set 的 ttl 小于或等于零时采用默认 TTL。GetOrLoad 只在未命中时回源，进程内同键并发共享第一位调用者的加载结果和上下文，加载失败不缓存。
+
+| driver | 行为 |
+| --- | --- |
+| auto | 默认值。启动时选定的 Redis 实例存在则使用它，否则使用内存 |
+| memory | 有容量限制的进程内 LRU，独立于 Redis |
+| redis | 要求指定实例已启用，后端错误直接返回 |
+| multi | 本地内存加 Redis，回填不超过 Redis 剩余有效期 |
+
+### 缓存操作与失效通知
+
+```yaml
+cache:
+  driver: multi
+  instance: session
+  namespace: gozen:dev
+  invalidationChannel: gozen:dev:invalidate
+  ttl: 5m
+  jitter: 15s
+```
+
+`namespace` 非空时给键添加前缀和冒号。jitter 默认关闭，启用后从有效期中随机减去小于设定值的时长，结果保持为正。Set 与 Get 通过 JSON 处理泛型对象。
+
+```go
+store := deps.Resources.Cache
+if err := cache.Set(ctx, store, "user:42", user, time.Minute); err != nil {
+    return err
+}
+value, err := cache.Get[User](ctx, store, "user:42")
+```
+
+- Remaining 返回剩余时长，Redis 永久键返回 -1，缺失返回 cache.ErrMiss。Exists 返回存在标记及后端错误。
+- GetMany 只返回命中项。DeleteMany 可删除多个键。Redis 单层使用 MGET 和 DEL，内存及多级缓存逐键处理。
+- Stats 提供 Hits、Misses 和 HitRate()，指标端点提供 cache_hits_total、cache_misses_total 和 cache_hit_ratio。后端错误不计入命中率。
+- multi 配置相同频道与命名空间后，Set、Delete 通过 Redis Pub/Sub 通知其他进程删除本地副本。订阅重连时清空本地副本。频道留空时仅在本进程更新。直接修改 Redis 不会发通知。通知可能丢失，发布失败时远端写入可能已经成功。强一致读取请绕开本地缓存。
+
+## MySQL 读写分离
+
+每个命名实例都可用 replicas 引用已启用的从库。留空时继续使用单库。以下三条连接分别由 WEB_BFF_MYSQL_DSN、WEB_BFF_MYSQL_EAST_DSN、WEB_BFF_MYSQL_WEST_DSN 提供。
+
+```yaml
+mysql:
+  default:
+    replicas: [east, west]
+  east:
+    enabled: true
+    required: false
+  west:
+    enabled: true
+    required: false
+```
+
+框架复用各实例的连接池，通过 GORM dbresolver 路由。普通查询在最近一次探测健康的从库之间轮询，无可用从库时回主库。执行中失败的 SQL 不自动重放。required 为 true 的从库故障仍影响就绪检查。写操作和 WithinTransaction 事务绑定主库。写后立即读取、复杂原生 SQL 和需要强制主库的读取使用 `db.Primary(ctx)`。原生 SQL 的分类遵循 dbresolver 规则。数据库复制需要在 MySQL 侧配置，框架只负责路由。
+
+## 生成模型与查询代码
+
+在项目根目录先提供目标环境已启用实例的凭据。生成器只连接指定实例，读取数据库结构，生成 GORM 模型和类型化查询。默认使用 web_bff 的 dev 配置。可传 CONFIG_FILE 指定入口 YAML。TABLES 留空时读取全部表。
+
+```sh
+make gen-model BFF=web_bff CONFIG_ENV=dev DATABASE=orders TABLES=orders,order_items
+go test ./internal/generated/orders/...
+```
+
+输出目录为 internal/generated/实例名/model 和 query。重复运行会覆盖同名生成文件，并按本次表列表重建查询入口，旧表文件不会自动删除。请固定生成范围，手写代码保留在其他目录。生成物只由数据访问适配器使用，业务 DTO 和领域模型独立维护。
+
+## 生命周期与出站请求
+
+在应用工厂返回前向 Application.Components 追加 bootstrap.Factory。工厂接收 Resources 并返回实现 Name、Start、Health、Close 的组件。按注册顺序启动，依赖项放前面。只注册配置启用的组件。Start 失败时该组件自行清理部分资源，框架按相反顺序关闭先前成功的组件。所有组件的 Close 默认共享两秒上下文，扩展应响应取消。示例见 [生命周期测试](../internal/bootstrap/component_test.go)。
+
+```go
+a.Components = append(a.Components, func(r *bootstrap.Resources) bootstrap.Component {
+    return sms.New(cfg, r.HTTPClient)
+})
+```
+
+需要声明依赖时可使用 Application.Providers。框架会先检查重名、缺失依赖和循环依赖，再按依赖顺序启动，最后执行原有 Components 工厂。内置名称包括 mysql.default、redis.session 等实际开启的实例，以及 cache、httpclient 和启用时的 telemetry。工厂返回的组件名称必须与声明一致。DependsOn 保证启动顺序，可选连接池的可用性仍由调用方处理。
+
+```go
+a.Providers = append(a.Providers, bootstrap.Provider{
+    Name: "sms",
+    DependsOn: []string{"httpclient"},
+    Factory: func(r *bootstrap.Resources) bootstrap.Component {
+        return sms.New(cfg, r.HTTPClient)
+    },
+})
+```
+
+自定义 Provider 默认必需。填写 `Required: new(false)` 可允许降级，启动失败后在原组件上重试 Start，成功后改为检查 Health。Start 应负责清理失败尝试，必须支持重复调用。通过 RejectStartError 标记无法重试的错误。DependsOn 不保证可选依赖已经恢复。所有回调都应遵守上下文取消。
+
+```yaml
+health:
+  interval: 5s
+  timeout: 2s
+  closeTimeout: 2s
+```
+
+interval 和 timeout 控制可选组件的后台检查，closeTimeout 是共享关闭预算。启动和就绪探针分别使用 server.startupTimeout、server.probeTimeout。调整关闭预算时请同步预留 runtime.stopTimeout。调用 `deps.Resources.Status("mysql.default")` 获取状态和是否存在，状态包括 starting、running、healthy、unavailable、stopped。
+
+路由组装时用 `bootstrap.Lookup[Sender](deps.Resources, "sms")` 获取已启动且满足指定接口的组件。不存在或类型不匹配返回 false。
+
+### 命名 HTTP 客户端
+
+```yaml
+httpClient:
+  default:
+    timeout: 5s
+  payment:
+    baseURL: "https://example.org/api/"
+    timeout: 3s
+    maxResponseBytes: 4194304
+```
+
+`client, ok := deps.Resources.HTTP("payment")` 获取独立连接池。其组件名为 httpclient.payment。默认客户端保留 HTTPClient 字段和 httpclient 组件名。配置 baseURL 后使用相对路径，开头的斜线将从站点根目录解析。命名实例环境变量示例为 WEB_BFF_HTTP_CLIENT_PAYMENT_BASE_URL。
+
+| 方法 | 用途 |
+| --- | --- |
+| Query | 将 url.Values 合并到 GET 查询参数 |
+| Form | POST 表单，按 JSON 解析返回内容 |
+| Multipart | 上传表单和多个 httpclient.File，文件从 Reader 读取 |
+| Stream | 在回调中读取 io.Reader，返回后自动关闭 |
+| Download | 将响应复制到调用方的 io.Writer，失败时可能已写入部分数据 |
+
+在开始处理并发请求前向 Before、After 分别追加请求和响应拦截器，每次尝试按顺序调用。回调错误会中止请求。流式请求也受 maxResponseBytes 和总超时约束。旧版扁平配置继续有效。
+
+出站调用共享 HTTPClient 的连接池。JSON 接收上下文、方法、URL、请求头、请求体和响应目标。默认不跟随重定向。非 2xx 返回 httpclient.StatusError，可用 errors.As 读取 Code。所有尝试共享超时，默认不重试。显式配置重试后仅 GET、HEAD 遇到传输错误或 502、503、504 才会重试，最多五次。
+
+```yaml
+httpClient:
+  timeout: 5s
+  retries: 0
+  maxIdleConns: 100
+  maxIdlePerHost: 10
+  maxResponseBytes: 4194304
+```
+
+```go
+err := deps.Resources.HTTPClient.JSON(ctx, http.MethodGet, endpoint, nil, nil, &result)
+if err != nil {
+    return errcode.Wrap(err, "读取远程数据失败")
+}
+```
+
+## 错误堆栈与追踪
+
+errcode.Wrap 在首次包装时捕获位置，保留 errors.Is 和 errors.As。尽量在错误发生处包装。未知错误到达统一响应层时会补充堆栈，日志记录堆栈，客户端只收到通用错误。
+
+开启 telemetry.tracing 后，继续向下传递请求上下文。GORM 的 Session(ctx)、Redis 命令及流水线、共享 HTTP 客户端产生请求子跨度。出站 HTTP 自动传播请求 ID 与 W3C 追踪头，按请求记录主机、方法、状态和耗时。追踪不附带 SQL、Redis 键、HTTP 正文或查询字符串。开启指标后可查看 http_client_request_duration_seconds。业务函数需要额外跨度时可自行使用当前上下文的追踪提供器。
+
+## 验证
+
+`make lint test-race test-standalone` 不需要外部服务。真实多实例、缓存和事务测试使用隔离的 INTEGRATION_MYSQL_DSN 与 INTEGRATION_REDIS_ADDR，执行 `make test-integration`。CI 在示例库迁移后执行模型生成并编译结果，见 [工作流](../.github/workflows/ci.yml)。
+
+使用 Docker Compose 和 openssl 执行 `make verify-release`，在独立 MySQL、Redis 和 Grafana Alloy 中验证连接池路由、缓存失效、事务、外部 OTLP 采集及示例仓储，并在临时目录生成和编译模型。结束后只清理本次 Compose 项目和生成目录。

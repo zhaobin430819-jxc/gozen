@@ -1,0 +1,9 @@
+*
+!Makefile
+!go.mod
+!go.sum
+!cmd/
+!internal/
+!configs/
+configs/*/*.yaml
+!configs/*/prod.yaml

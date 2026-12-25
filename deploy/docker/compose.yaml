@@ -1,0 +1,27 @@
+services:
+  web_bff:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile
+    command: ["/app/bin/web_bff", "serve", "--env", "prod"]
+    environment:
+      WEB_BFF_SERVER_ADDR: "0.0.0.0:8380"
+      WEB_BFF_RUNTIME_RUN_DIR: "/tmp/web_bff"
+      WEB_BFF_MYSQL_ENABLED: "false"
+      WEB_BFF_REDIS_ENABLED: "false"
+    ports:
+      - "127.0.0.1:8380:8380"
+    stop_grace_period: 25s
+  app_bff:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile
+    command: ["/app/bin/app_bff", "serve", "--env", "prod"]
+    environment:
+      APP_BFF_SERVER_ADDR: "0.0.0.0:8381"
+      APP_BFF_RUNTIME_RUN_DIR: "/tmp/app_bff"
+      APP_BFF_MYSQL_ENABLED: "false"
+      APP_BFF_REDIS_ENABLED: "false"
+    ports:
+      - "127.0.0.1:8381:8381"
+    stop_grace_period: 25s

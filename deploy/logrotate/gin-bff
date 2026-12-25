@@ -1,0 +1,10 @@
+/opt/gin-bff/run/*/*.log /opt/gin-bff/run/*/*/*.log {
+    daily
+    maxsize 100M
+    rotate 14
+    compress
+    delaycompress
+    missingok
+    notifempty
+    copytruncate
+}

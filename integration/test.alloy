@@ -1,0 +1,12 @@
+otelcol.receiver.otlp "test" {
+  http {
+    endpoint = "0.0.0.0:4318"
+  }
+  output {
+    traces = [otelcol.exporter.debug.test.input]
+  }
+}
+
+otelcol.exporter.debug "test" {
+  verbosity = "detailed"
+}

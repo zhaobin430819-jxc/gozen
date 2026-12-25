@@ -1,0 +1,51 @@
+# 生产环境。通过 APP_BFF_MYSQL_DSN 和 APP_BFF_REDIS_PASSWORD 注入凭据。
+env: prod
+server:
+  addr: "127.0.0.1:8381"
+  prefix: /api/app/v1
+  readHeaderTimeout: 5s
+  readTimeout: 15s
+  writeTimeout: 15s
+  idleTimeout: 60s
+  requestTimeout: 10s
+  maxBodyBytes: 2097152
+  maxHeaderBytes: 1048576
+  startupTimeout: 15s
+  shutdownTimeout: 12s
+  probeTimeout: 2s
+log:
+  level: info
+  format: json
+mysql:
+  enabled: true
+  dialTimeout: 3s
+  readTimeout: 5s
+  writeTimeout: 5s
+  queryTimeout: 3s
+  maxOpen: 25
+  maxIdle: 5
+  connMaxLifetime: 30m
+  connMaxIdleTime: 5m
+  slowThreshold: 200ms
+redis:
+  enabled: true
+  addr: "127.0.0.1:6379"
+  username: ""
+  db: 0
+  poolSize: 10
+  timeout: 2s
+cache:
+  ttl: 5m
+runtime:
+  # 设为零时使用关机超时加五秒。
+  stopTimeout: 0s
+  # PID 文件和后台日志文件由运行目录及进程名自动生成。
+  runDir: ../../run/app_bff/prod
+cors:
+  enabled: false
+  credentials: false
+  origins: []
+telemetry:
+  # 空地址关闭指标服务，追踪开启后通过 OTLP 环境变量指定采集器。
+  metricsAddr: ""
+  tracing: false

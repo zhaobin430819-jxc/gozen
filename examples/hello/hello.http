@@ -1,0 +1,57 @@
+@web = http://127.0.0.1:8180
+@app = http://127.0.0.1:8181
+
+### 网页端使用默认参数
+GET {{web}}/api/web/v1/hello
+
+### 网页端使用英文问候，响应头回显请求标识
+GET {{web}}/api/web/v1/hello?name=Ada&lang=en
+X-Request-ID: hello-web-01
+
+### 移动端提交中文姓名
+POST {{app}}/api/app/v1/hello
+Content-Type: application/json
+
+{"name":"小明","lang":"zh"}
+
+### 语言校验失败，预期返回 HTTP 400 和中文字段提示
+GET {{web}}/api/web/v1/hello?lang=fr
+
+### 查询参数校验，使用英文提示
+GET {{web}}/api/web/v1/hello?lang=fr
+Accept-Language: en-US
+
+### 路径语言不合法，先返回路径校验提示
+POST {{web}}/api/web/v1/hello/fr
+Accept-Language: zh-CN
+Content-Type: application/x-www-form-urlencoded
+
+name=Ada
+
+### 表单必填校验，问候语选中文，提示语选英文
+POST {{web}}/api/web/v1/hello/zh
+Accept-Language: en
+Content-Type: application/x-www-form-urlencoded
+
+name=
+
+### 表单必填校验，使用中文提示
+POST {{web}}/api/web/v1/hello/en
+Accept-Language: zh
+Content-Type: application/x-www-form-urlencoded
+
+name=
+
+### 表单校验通过，按路径指定的语言生成问候语
+POST {{web}}/api/web/v1/hello/en
+Accept-Language: zh
+Content-Type: application/x-www-form-urlencoded
+
+name=Ada
+
+### 移动端请求体校验，按语言权重选择英文提示
+POST {{app}}/api/app/v1/hello
+Accept-Language: zh-CN;q=0.3,en-US;q=0.9
+Content-Type: application/json
+
+{"lang":"fr"}

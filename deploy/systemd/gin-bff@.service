@@ -1,0 +1,19 @@
+[Unit]
+Description=Gin BFF %i
+After=network-online.target
+
+[Service]
+User=gin-bff
+WorkingDirectory=/opt/gin-bff
+Environment=GIN_MODE=release
+EnvironmentFile=/etc/gin-bff/%i.env
+RuntimeDirectory=gin-bff-%i
+ExecStart=/opt/gin-bff/bin/%i serve --env prod
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=25
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

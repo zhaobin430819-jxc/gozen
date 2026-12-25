@@ -1,0 +1,27 @@
+services:
+  mysql:
+    image: mysql:8.4.4
+    environment:
+      MYSQL_DATABASE: gozen_test
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+      MYSQL_USER: gozen_test
+      MYSQL_PASSWORD: ${GOZEN_TEST_PASSWORD:?请生成临时测试密码}
+    tmpfs:
+      - /var/lib/mysql
+    volumes:
+      - ../examples/hello/mysql.sql:/docker-entrypoint-initdb.d/hello.sql:ro
+    ports: ["127.0.0.1::3306"]
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1"]
+      interval: 2s
+      timeout: 2s
+      retries: 40
+  redis:
+    image: redis:7.4.2-alpine
+    ports: ["127.0.0.1::6379"]
+  collector:
+    image: grafana/alloy:v1.22.0
+    command: ["run", "--disable-reporting", "--stability.level=experimental", "/etc/alloy/test.alloy"]
+    volumes:
+      - ./test.alloy:/etc/alloy/test.alloy:ro
+    ports: ["127.0.0.1::4318"]
