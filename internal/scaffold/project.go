@@ -102,8 +102,8 @@ func rewriteImports(src []byte, modulePath string) []byte {
 	return bytes.ReplaceAll(src, []byte(`"`+sourceModule+"/"), []byte(`"`+modulePath+"/"))
 }
 
-// 增量命令只读取目标项目，沿用其模块声明。
-func project(root *os.Root) (string, error) {
+// ProjectPath 核对目标项目并读取其模块声明，供增量生成、开发和构建共用。
+func ProjectPath(root *os.Root) (string, error) {
 	data, err := root.ReadFile("go.mod")
 	if err != nil {
 		return "", fmt.Errorf("请在 GoZen 项目根目录运行: %w", err)
@@ -117,7 +117,7 @@ func project(root *os.Root) (string, error) {
 	}
 	for _, name := range []string{"internal/app/application.go", "internal/pkg/bffname/name.go"} {
 		if info, err := root.Lstat(name); err != nil || !info.Mode().IsRegular() {
-			return "", fmt.Errorf("缺少 %s，请使用 v0.3.0 的 GoZen 项目", name)
+			return "", fmt.Errorf("缺少 %s，请使用 v0.3.0 或后续版本的 GoZen 项目", name)
 		}
 	}
 	return mod.Module.Mod.Path, nil

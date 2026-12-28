@@ -20,7 +20,7 @@ func command() *cobra.Command {
 	var dir, module string
 	var port int
 	root := &cobra.Command{
-		Use: "gozen", Short: "创建 GoZen 项目、共享模块和独立 BFF",
+		Use: "gozen", Short: "生成、开发和构建 GoZen 项目",
 		SilenceErrors: true, SilenceUsage: true,
 		Version: fmt.Sprintf("%s commit=%s built=%s", buildinfo.Version, buildinfo.Commit, buildinfo.BuiltAt),
 	}
@@ -71,6 +71,6 @@ func command() *cobra.Command {
 	}
 	bff.Flags().StringVar(&module, "module", "hello", "接入由 gozen module 生成的模块，默认使用 hello")
 	bff.Flags().IntVar(&port, "port", 0, "开发端口，默认从 8182 开始选择不冲突的端口")
-	root.AddCommand(create, business, bff, version)
+	root.AddCommand(create, business, bff, version, devCommand(&dir), buildCommand(&dir), verifyCommand(&dir))
 	return root
 }

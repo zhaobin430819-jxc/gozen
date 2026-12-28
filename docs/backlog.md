@@ -63,7 +63,7 @@
 | 编号 | 优先级 | 当前缺口与下一步 |
 | --- | --- | --- |
 | B07 | P2 | v0.3.0 完成[项目、模块与 BFF 生成](cli.md)，见[生成器回归](../internal/scaffold/scaffold_test.go)、[独立项目验收](../integration/scaffold_test.go)和[环境记录](../CHANGELOG.md#v030-本地验收)。端口分配检查项目配置中的显式地址，运行环境另行确认 |
-| B08 | P2 | 开发热重载、目标平台构建矩阵及产物校验。进程管理依赖 Unix 语义，先验证 Linux、macOS |
+| B08 | P2 | v0.3.1 完成[开发热重载与跨平台构建](cli.md#开发热重载)。见[进程及构建回归](../integration/tooling_test.go)和[四平台本地验收](../CHANGELOG.md#v031-本地验收)。仅支持 Unix 进程管理，覆盖 Linux、macOS 的 amd64 和 arm64 |
 | B09 | P2 | 缺少独立 Worker、Cron 和后台队列。补任务取消、重试、重复执行处理和停机排空 |
 | B10 | P2 | [API 扩展点](../internal/bootstrap/dependencies.go) 已有。补可选 Session、限流、幂等和存储适配器。身份来源、权限模型及业务唯一性由业务决定 |
 | B11 | P2 | 配置目前在启动时加载。补变更监听、可更新字段白名单、校验失败保留旧值及多实例一致性说明 |

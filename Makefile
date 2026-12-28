@@ -5,7 +5,7 @@ COMMIT ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo unknown)
 BUILT_AT ?= $(shell date -u +%Y-%m-%dT%H:%M:%SZ)
 INFO := gozen.com/framework/internal/pkg/buildinfo
 FLAGS := -X $(INFO).Version=$(VERSION) -X $(INFO).Commit=$(COMMIT) -X $(INFO).BuiltAt=$(BUILT_AT)
-.PHONY: build build-web build-app build-cli fmt vet lint tidy test test-race test-standalone test-integration test-cli migrate migration-status
+.PHONY: build build-web build-app build-cli fmt vet lint tidy test test-race test-standalone test-integration test-cli test-tools migrate migration-status
 build:
 	mkdir -p "$(BIN_DIR)"
 	go build -trimpath -ldflags "$(FLAGS)" -o "$(BIN_DIR)/" ./cmd/*_bff
@@ -32,6 +32,8 @@ test-standalone:
 	go test -tags=integration -count=1 -run '^(TestStandalone|TestOptionalPools)$$' ./integration
 test-cli:
 	go test -tags=scaffold -count=1 -timeout 6m -run '^TestGeneratedProject$$' ./integration
+test-tools:
+	go test -tags=tooling -count=1 -timeout 6m ./integration
 test-integration:
 	go test -tags=integration -count=1 ./integration
 migrate:
@@ -49,3 +51,15 @@ gen-model:
 .PHONY: verify-release
 verify-release:
 	sh integration/verify.sh
+
+.PHONY: dev dist verify-dist
+dev dist verify-dist: build-cli
+DIST_DIR ?= $(BIN_DIR)/dist/$(VERSION)
+TARGETS ?= linux/amd64,linux/arm64,darwin/amd64,darwin/arm64
+dev:
+	"$(BIN_DIR)/gozen" dev "$(BFF)" --env "$(CONFIG_ENV)" --config "$(CONFIG_FILE)"
+dist:
+	"$(BIN_DIR)/gozen" build --version "$(VERSION)" --commit "$(COMMIT)" --built-at "$(BUILT_AT)" --targets "$(TARGETS)" --out "$(DIST_DIR)"
+# 组合执行时先完成构建，单独校验时保留已有产物。
+verify-dist: $(filter dist,$(MAKECMDGOALS))
+	"$(BIN_DIR)/gozen" verify "$(DIST_DIR)"

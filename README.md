@@ -1,6 +1,6 @@
 # GoZen · Gin 双 BFF 框架
 
-[v0.3.0 更新记录](CHANGELOG.md) · [升级指南](UPGRADE.md) · [项目生成 CLI](docs/cli.md)
+[v0.3.1 更新记录](CHANGELOG.md) · [升级指南](UPGRADE.md) · [GoZen CLI](docs/cli.md)
 
 Go module 为 `gozen.com/framework`。Web、App 分别编译成独立的 Unix 可执行文件，各自管理配置、连接池、HTTP 服务、PID 和日志。两个进程各自注册健康探针和 Hello 接口，通过进程内调用复用同一套问候服务。
 
@@ -22,7 +22,7 @@ Go module 为 `gozen.com/framework`。Web、App 分别编译成独立的 Unix �
 在框架仓库根目录构建 CLI，使用空的同级目录创建业务项目。新项目默认关闭 MySQL 和 Redis。
 
 ```sh
-make build-cli VERSION=v0.3.0
+make build-cli VERSION=v0.3.1
 gozen="$PWD/bin/gozen"
 "$gozen" init example.com/shop --dir ../shop
 cd ../shop
@@ -33,6 +33,17 @@ bin/admin_bff serve --env dev
 ```
 
 访问 [Admin 文档](http://127.0.0.1:8182/docs) 或[示例详情](http://127.0.0.1:8182/api/admin/v1/order/1)。端口选择、命名及维护方式见 [CLI 指南](docs/cli.md)。下文的命令均在原框架仓库执行。
+
+## 开发热重载与跨平台构建
+
+在框架仓库执行以下命令。保存 Go 源码后，编译及配置校验通过才会替换 Web 进程。按 Ctrl+C 停止监听并清理服务进程组，再执行下一条命令。
+
+```sh
+WEB_BFF_MYSQL_ENABLED=false WEB_BFF_REDIS_ENABLED=false make dev
+make -j2 dist verify-dist VERSION=v0.3.1
+```
+
+默认在新目录 `bin/dist/v0.3.1` 生成 Linux、macOS 各自的 amd64、arm64 产物和 SHA256SUMS。再次构建请指定新的 `DIST_DIR`。详见[热重载](docs/cli.md#开发热重载)与[构建参数](docs/cli.md#跨平台构建与校验)。
 
 ## Hello 全链路示例
 
@@ -219,7 +230,8 @@ framework-for-gin/
 │   ├── infra/               # 数据库、缓存、日志、时钟、指标和追踪
 │   ├── module/              # 业务模块
 │   ├── pkg/                 # 公共组件
-│   └── scaffold/            # 项目、模块和 BFF 生成器及模板
+│   ├── scaffold/            # 项目、模块和 BFF 生成器及模板
+│   └── tooling/             # 开发热重载、跨平台构建与校验
 ├── migrations/              # Goose 迁移
 └── Makefile
 ```
@@ -239,7 +251,7 @@ go test ./...
 go test -race ./...
 ```
 
-执行 `make test-race` 可检查两端 OpenAPI 契约和回环 HTTP 故障。`make test-cli` 在空目录生成并运行独立项目。执行 `make verify-release` 可在隔离环境验证双端镜像、Goose 迁移与回退、MySQL 主从复制与回主、双进程 Redis 缓存恢复、示例仓储、OTLP 采集和模型生成。详见[扩展指南](docs/extensions.md#验证)。
+执行 `make test-race` 可检查两端 OpenAPI 契约和回环 HTTP 故障。`make test-cli` 在空目录生成并运行独立项目。`make test-tools` 验证热重载及产物校验。执行 `make verify-release` 可在隔离环境验证双端镜像、Goose 迁移与回退、MySQL 主从复制与回主、双进程 Redis 缓存恢复、示例仓储、OTLP 采集和模型生成。详见[扩展指南](docs/extensions.md#验证)。
 
 默认测试不依赖 MySQL 或 Redis。使用 `make test-standalone` 可运行无外部依赖的双进程测试。集成测试使用临时目录、随机回环端口和实际编译的两个二进制。选用隔离的 MySQL 8 测试库和 Redis，测试会调用探针和 Hello 接口，事务测试会创建连接级临时表，需要 CREATE TEMPORARY TABLES 权限。两个 BFF 无需创建示例表。也可直接注入独立的 INTEGRATION 环境变量。
 

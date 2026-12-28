@@ -23,7 +23,7 @@ func describe(root *os.Root, name string) (spec, error) {
 	if err := module.CheckImportPath(name); err != nil {
 		return spec{}, fmt.Errorf("模块名 %q 不能用于 Go 导入路径: %w", name, err)
 	}
-	path, err := project(root)
+	path, err := ProjectPath(root)
 	if err != nil {
 		return spec{}, err
 	}

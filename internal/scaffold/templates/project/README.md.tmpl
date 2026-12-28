@@ -27,3 +27,19 @@ bin/admin_bff serve --env dev
 各端按 `configs/<端名>` 分开配置。仅 dev 默认开启文档，MySQL 和 Redis 默认关闭。使用 local 环境前复制 local.example.yaml 为 local.yaml。可用端名大写前缀的环境变量覆盖配置，例如 `WEB_BFF_SERVER_ADDR`。凭据使用环境变量注入，切勿提交到仓库。生产部署前检查认证、监听地址和日志目录。
 
 使用 `bin/web_bff config validate --env prod` 验证配置。后台运行可用 start、status、restart 和 stop，每次使用相同环境参数。
+
+## 开发热重载与跨平台构建
+
+将 v0.3.1 或更新版本的 gozen 放入 PATH，也可以通过 Make 变量 GOZEN 指定可执行文件路径。
+
+```sh
+make dev BFF=web_bff
+```
+
+保存 Go 源码或当前环境配置后自动重编译。可监听链接到普通文件的源码，不递归进入目录链接。编译或配置校验失败时旧服务继续运行，修复后再次保存即可重试。按 Ctrl+C 或终端挂断时，监听器会清理本次启动的服务进程组。切换进程时可能短暂中断请求，仅限本地开发。
+
+```sh
+make -j2 dist verify-dist VERSION=v1.0.0
+```
+
+默认构建每个 BFF 的 Linux 和 macOS 的 amd64、arm64 版本，写入新的 bin/dist/v1.0.0 目录和 SHA256SUMS。可指定 TARGETS=linux/amd64,linux/arm64 或用 DIST_DIR 选择新目录。已有目录不会被覆盖。分发时保留可执行权限。也可单独执行 `gozen verify bin/dist/v1.0.0`。

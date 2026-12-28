@@ -24,7 +24,7 @@ func testEmbeddedFiles(t *testing.T) {
 	if err := os.CopyFS(src, gozen.Skeleton); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"cmd/gozen", "internal/scaffold"} {
+	for _, name := range []string{"cmd/gozen", "internal/scaffold", "internal/tooling"} {
 		if err := os.CopyFS(filepath.Join(src, name), os.DirFS(filepath.Join("..", name))); err != nil {
 			t.Fatal(err)
 		}

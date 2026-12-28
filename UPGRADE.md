@@ -1,5 +1,16 @@
 # GoZen 升级指南
 
+## 从 v0.3.0 升级至 v0.3.1
+
+本期增加本地开发与交付命令。原有 Web、App 的 HTTP 契约、配置、环境变量、Provider、数据库结构、Go 依赖和 `make build` 保持不变。支持 Linux、macOS 的 amd64 和 arm64。
+
+1. 保留上一版程序和配置。在框架根目录执行 `make lint test-race test-standalone test-cli test-tools`，用 `make build build-cli VERSION=v0.3.1 BIN_DIR=bin/v0.3.1` 获取本机程序。用 `bin/v0.3.1/gozen version` 核对构建标识。
+2. 替换开发机上的 CLI。v0.3.0 生成的业务项目可以直接执行 `gozen dev web`、`gozen build` 和 `gozen verify`。如需 Make 快捷入口，按[新版模板](internal/scaffold/templates/project/Makefile.tmpl)合并相关目标。请保留当前模块路径和业务修改。
+3. 执行 `make -j2 dist verify-dist VERSION=v0.3.1` 生成[跨平台产物](docs/cli.md#跨平台构建与校验)。输出目录须为新目录，重复构建时可加 `DIST_DIR=bin/dist/v0.3.1-rebuild`。分发时保留执行权限，传输后再次运行 `gozen verify`。在目标平台检查 `version` 和生产配置。需要 cgo 的业务扩展继续使用适配该环境的构建流程。
+4. 热重载仅用于本地开发。生产环境沿用现有启动方式，按端替换对应平台的程序，检查 `status`、`/healthz` 和 `/readyz`。容器交付沿用 `make verify-release VERSION=v0.3.1`。
+
+**回退**　先用 Ctrl+C 退出开发监听，再恢复旧版 CLI 与原有开发命令。已切换的线上服务按端正常停止，恢复 v0.3.0 产物、配置和运行参数，检查进程状态与双探针。无需数据库迁移。
+
 ## 从 v0.2.2 升级至 v0.3.0
 
 既有 Web、App 的接口、配置、环境变量、默认地址及数据库结构保持不变。Go 版本仍为 1.27.5。CLI 直接使用项目已有版本的 `golang.org/x/mod` 和 `go.yaml.in/yaml/v3`，go.sum 未变。
