@@ -1,0 +1,29 @@
+# {{.}}
+
+此项目使用 GoZen 生成，可在安装 Go 1.27.5 和 Make 的 Unix 环境独立运行。后续构建不依赖生成器或原始仓库。
+
+```sh
+make build test
+bin/web_bff serve --env dev
+```
+
+在另一个终端执行 `bin/app_bff serve --env dev`。打开 [Web 文档](http://127.0.0.1:8180/docs) 和 [App 文档](http://127.0.0.1:8181/docs)。探针路径为 `/healthz` 和 `/readyz`。Ctrl+C 停止前台进程。
+
+## 新建业务模块与独立服务
+
+将 gozen 放入 PATH，在项目根目录执行以下命令。
+
+```sh
+gozen module order
+gozen bff admin --module order
+make build test
+bin/admin_bff serve --env dev
+```
+
+开发端口默认从 8182 分配。查看新端配置确认端口后，访问 `/api/admin/v1/order/1`、`/docs` 或 `/openapi.json`。替换 `internal/module/order/repository` 中的内存仓储即可接入真实数据。
+
+## 配置与运行
+
+各端按 `configs/<端名>` 分开配置。仅 dev 默认开启文档，MySQL 和 Redis 默认关闭。使用 local 环境前复制 local.example.yaml 为 local.yaml。可用端名大写前缀的环境变量覆盖配置，例如 `WEB_BFF_SERVER_ADDR`。凭据使用环境变量注入，切勿提交到仓库。生产部署前检查认证、监听地址和日志目录。
+
+使用 `bin/web_bff config validate --env prod` 验证配置。后台运行可用 start、status、restart 和 stop，每次使用相同环境参数。

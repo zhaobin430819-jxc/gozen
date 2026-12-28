@@ -1,0 +1,17 @@
+package router
+
+import (
+	"github.com/gin-gonic/gin"
+	"{{.Path}}/internal/bootstrap"
+	business "{{.Path}}/internal/module/{{.Module}}"
+	"{{.Path}}/internal/pkg/httpkit"
+)
+
+func New(deps *bootstrap.Dependencies) *gin.Engine {
+	r := httpkit.NewRouter(deps.Logger, deps.HTTP, deps.CORS, deps.Observers...)
+	api := r.Group(deps.Server.Prefix)
+	api.Use(httpkit.Limits(deps.Server, deps.HTTP.Writer))
+	api.Use(deps.API...)
+	Register{{.Title}}(api, deps.HTTP, business.New())
+	return r
+}

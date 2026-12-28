@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"gozen.com/framework/internal/pkg/bffname"
 )
 
 type Options struct{ File, Env string }
@@ -22,7 +24,7 @@ func LoadRuntime(name string, opts Options) (Config, error) {
 
 func load(name string, opts Options, runtimeOnly bool) (Config, error) {
 	var c Config
-	if name != "web_bff" && name != "app_bff" {
+	if !bffname.Valid(name) {
 		return c, errors.New("invalid BFF name")
 	}
 	prefix := strings.ToUpper(name) + "_"

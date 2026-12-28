@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"strings"
 	"time"
 )
 
@@ -17,10 +18,9 @@ type Server struct {
 }
 
 func serverDefaults(name string) map[string]any {
-	addr, prefix := "127.0.0.1:8080", "/api/web/v1"
-	if name == "app_bff" {
-		addr, prefix = "127.0.0.1:8081", "/api/app/v1"
-	}
+	// 新端由生成的各环境配置显式指定端口，遗漏时拒绝复用已有端的地址。
+	addr := map[string]string{"web_bff": "127.0.0.1:8080", "app_bff": "127.0.0.1:8081"}[name]
+	prefix := "/api/" + strings.TrimSuffix(name, "_bff") + "/v1"
 	return map[string]any{
 		"server.requestTimeout":    "10s",
 		"server.maxBodyBytes":      2 << 20,

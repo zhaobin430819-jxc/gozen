@@ -1,0 +1,24 @@
+package handler
+
+import (
+	"github.com/gin-gonic/gin"
+	"{{.Path}}/internal/bff/{{.BFF}}/dto"
+	"{{.Path}}/internal/bff/{{.BFF}}/service"
+	"{{.Path}}/internal/pkg/httpkit"
+)
+
+func New{{.Title}}(view *service.{{.Title}}, h *httpkit.Handler) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		var req dto.{{.Title}}Path
+		if bad := h.Validator.Path(c, &req); bad != nil {
+			h.Writer.InvalidParams(c, bad)
+			return
+		}
+		out, err := view.Detail(c.Request.Context(), req.ID)
+		if err != nil {
+			h.Writer.Fail(c, err, nil)
+			return
+		}
+		h.Writer.Success(c, out)
+	}
+}

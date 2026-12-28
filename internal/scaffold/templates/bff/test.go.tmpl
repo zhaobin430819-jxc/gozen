@@ -1,0 +1,66 @@
+package router
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"log/slog"
+	"net/http/httptest"
+	"testing"
+
+	"{{.Path}}/internal/bootstrap"
+	"{{.Path}}/internal/config"
+	"{{.Path}}/internal/infra/clock"
+	"{{.Path}}/internal/pkg/httpkit"
+	"{{.Path}}/internal/pkg/openapi"
+	"{{.Path}}/internal/pkg/response"
+	"{{.Path}}/internal/pkg/validator"
+)
+
+func TestRoutes(t *testing.T) {
+	v, err := validator.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	for _, enabled := range []bool{false, true} {
+		h := httpkit.NewHandler(response.New(clock.New(), log), v, func(context.Context) error { return nil })
+		if enabled {
+			h.Docs = openapi.New()
+		}
+		r := New(&bootstrap.Dependencies{Logger: log, HTTP: h, Server: config.Server{Prefix: "/v1"}})
+		if enabled {
+			h.Docs.Mount(r, "{{.BFF}}")
+		}
+		get := func(path string) *httptest.ResponseRecorder {
+			w := httptest.NewRecorder()
+			r.ServeHTTP(w, httptest.NewRequest("GET", path, nil))
+			return w
+		}
+		for _, tc := range []struct{ path string; status, code int }{
+			{{if eq .Module "hello"}}
+			{"/v1/hello", 200, 0}, {"/v1/hello?lang=fr", 400, 40000},
+			{{else}}
+			{"/v1/{{.Module}}/1", 200, 0}, {"/v1/{{.Module}}/0", 400, 40000}, {"/v1/{{.Module}}/2", 404, 40402},
+			{{end}}
+		} {
+			w := get(tc.path)
+			var body struct{ Code int }
+			if w.Code != tc.status || json.Unmarshal(w.Body.Bytes(), &body) != nil || body.Code != tc.code {
+				t.Fatal(tc.path, w.Code, w.Body)
+			}
+		}
+		w := get("/openapi.json")
+		if !enabled {
+			if w.Code != 404 {
+				t.Fatal("文档未关闭", w.Code)
+			}
+			continue
+		}
+		var doc struct{ Paths map[string]map[string]any }
+		const route = "/v1/{{.Module}}{{if ne .Module "hello"}}/{id}{{end}}"
+		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &doc) != nil || doc.Paths[route]["get"] == nil {
+			t.Fatal("缺少文档路由", route)
+		}
+	}
+}

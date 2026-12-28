@@ -1,0 +1,20 @@
+package router
+
+import (
+	"github.com/gin-gonic/gin"
+	"{{.Path}}/internal/bff/{{.BFF}}/dto"
+	"{{.Path}}/internal/bff/{{.BFF}}/handler"
+	"{{.Path}}/internal/bff/{{.BFF}}/service"
+	business "{{.Path}}/internal/module/{{.Module}}/service"
+	"{{.Path}}/internal/pkg/httpkit"
+	"{{.Path}}/internal/pkg/openapi"
+)
+
+func Register{{.Title}}(api *gin.RouterGroup, h *httpkit.Handler, source business.{{.Title}}) {
+	detail := handler.New{{.Title}}(service.New{{.Title}}(source), h)
+	h.Docs.Handle(api, "GET", "/{{.Module}}/:id", detail, openapi.Operation{
+		Group: "{{.Module}}", Summary: "查询详情",
+		Path: dto.{{.Title}}Path{}, Response: dto.{{.Title}}Response{},
+		Errors: map[int]string{400: "参数校验失败（40000）", 404: "记录不存在（40402）", 413: "请求体过大（41300）", 500: "内部错误（50000）", 504: "请求超时（50400）"},
+	})
+}

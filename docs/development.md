@@ -1,6 +1,6 @@
 # GoZen 开发手册
 
-适用基线为本地标签 `v0.2.0`（`58daa5e`），Go Module 为 `gozen.com/framework`。GoZen 是基于 Gin 的模块化应用骨架。Web 和 App 分别编译、配置、启动和发布，复用业务代码，各自创建连接池。当前核心包位于 `internal/`，适合在项目内开发。另一个 Go Module 无法直接导入这些内部包。
+GoZen 是基于 Gin 的模块化应用骨架，框架仓库的 Go Module 为 `gozen.com/framework`。Web 和 App 分别编译、配置、启动和发布，复用业务代码，各自创建连接池。核心包位于 `internal/`。从 v0.3.0 起可用 [GoZen CLI](cli.md) 创建拥有独立模块路径的业务项目。
 
 [开发规范](standards.md) · [待完善清单](backlog.md) · [版本路线图](roadmap.md) · [部署指南](framework.md) · [配置与扩展示例](extensions.md)
 
@@ -85,6 +85,8 @@ h.Docs.Handle(api, "GET", "/hello/:lang", greeting.GreetByPath, openapi.Operatio
 **第三步**　参照 [双端接口测试](../internal/bff/hello_test.go) 补测试。`/hello/en` 返回 200 和英文问候，`/hello/fr` 返回 400 和字段错误，App 的同路径仍为 404。开启文档时检查 `/openapi.json` 中的 `/api/web/v1/hello/{lang}`，关闭文档后确认业务路由仍可用。直接使用 Gin 注册的路由不会自动进入文档。
 
 ## 实战二 · 新增共享业务模块
+
+可先执行 `gozen module order` 和 `gozen bff admin --module order` 生成带内存仓储、路由和测试的样例。下面介绍对已有端的手工接入步骤。
 
 假设增加订单详情，两端展示字段不同。以下路径是新增文件的建议布局。可先完成内存仓储与单元测试，再接入数据库。
 

@@ -102,3 +102,35 @@ func TestEnvironmentFiles(t *testing.T) {
 		}
 	}
 }
+
+func TestGeneratedBFFConfig(t *testing.T) {
+	dir := t.TempDir()
+	file := filepath.Join(dir, "admin.yaml")
+	write(t, file, "mysql: {enabled: false}\nredis: {enabled: false}\n")
+	opts := Options{File: file}
+	for _, pair := range os.Environ() {
+		key, _, _ := strings.Cut(pair, "=")
+		if strings.HasPrefix(key, "ADMIN_BFF_") {
+			t.Setenv(key, "")
+		}
+	}
+	t.Setenv("ADMIN_BFF_RUNTIME_RUN_DIR", dir)
+	if _, err := Load("admin_bff", opts); err == nil || !strings.Contains(err.Error(), "server.addr") {
+		t.Fatalf("遗漏新端地址应报错，得到 %v", err)
+	}
+	t.Setenv("ADMIN_BFF_SERVER_ADDR", "127.0.0.1:8182")
+	t.Setenv("WEB_BFF_SERVER_ADDR", "127.0.0.1:9999")
+	cfg, err := Load("admin_bff", opts)
+	if err != nil || cfg.Server.Prefix != "/api/admin/v1" || cfg.Server.Addr != "127.0.0.1:8182" {
+		t.Fatal(cfg.Server, err)
+	}
+	rt, err := LoadRuntime("admin_bff", opts)
+	if err != nil || rt.Runtime.PIDFile != filepath.Join(dir, "admin_bff.pid") || cfg.Runtime != rt.Runtime {
+		t.Fatal(rt.Runtime, err)
+	}
+	for _, name := range []string{"../web_bff", "web_bff/../app_bff", "Admin_bff", "admin", "0_bff", "_bff", "a-b_bff", "foo_bff\n"} {
+		if _, err := LoadRuntime(name, opts); err == nil {
+			t.Errorf("接受了非法端名 %q", name)
+		}
+	}
+}

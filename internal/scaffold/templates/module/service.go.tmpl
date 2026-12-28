@@ -1,0 +1,34 @@
+package service
+
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	"{{.Path}}/internal/module/{{.Module}}/model"
+)
+
+var ErrNotFound = errors.New("记录不存在")
+
+type {{.Title}} interface {
+	Detail(ctx context.Context, id int64) (model.{{.Title}}, error)
+}
+
+type repository interface {
+	Find(context.Context, int64) (model.{{.Title}}, bool, error)
+}
+
+type lookup struct{ repo repository }
+
+func New{{.Title}}(repo repository) {{.Title}} { return &lookup{repo: repo} }
+
+func (s *lookup) Detail(ctx context.Context, id int64) (model.{{.Title}}, error) {
+	item, found, err := s.repo.Find(ctx, id)
+	if err != nil {
+		return model.{{.Title}}{}, fmt.Errorf("查询详情失败: %w", err)
+	}
+	if !found {
+		return model.{{.Title}}{}, ErrNotFound
+	}
+	return item, nil
+}

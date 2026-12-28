@@ -1,0 +1,30 @@
+package service
+
+import (
+	"context"
+	"errors"
+	"net/http"
+
+	"{{.Path}}/internal/bff/{{.BFF}}/dto"
+	business "{{.Path}}/internal/module/{{.Module}}/service"
+	"{{.Path}}/internal/pkg/errcode"
+)
+
+type {{.Title}} struct{ source business.{{.Title}} }
+
+func New{{.Title}}(source business.{{.Title}}) *{{.Title}} {
+	return &{{.Title}}{source: source}
+}
+
+func (s *{{.Title}}) Detail(ctx context.Context, id int64) (dto.{{.Title}}Response, error) {
+	item, err := s.source.Detail(ctx, id)
+	if errors.Is(err, business.ErrNotFound) {
+		return dto.{{.Title}}Response{}, errcode.Business(40402, errcode.Definition{
+			HTTPStatus: http.StatusNotFound, Msg: "记录不存在", EN: "Record not found",
+		}, err)
+	}
+	if err != nil {
+		return dto.{{.Title}}Response{}, err
+	}
+	return dto.{{.Title}}Response{ID: item.ID, Name: item.Name}, nil
+}

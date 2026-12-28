@@ -1,0 +1,14 @@
+# 从配置文件所在目录解析运行路径，各端和环境独立管理进程。
+env: {{.Env}}
+server:
+  addr: "127.0.0.1:{{.Port}}"
+  prefix: /api/{{.Short}}/v1
+runtime:
+  runDir: ../../run/{{.Name}}/{{.Env}}
+docs:
+  enabled: {{eq .Env "dev"}}
+# 启用外部服务前，通过本端的环境变量注入连接信息。
+mysql:
+  enabled: false
+redis:
+  enabled: false

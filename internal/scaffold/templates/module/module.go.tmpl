@@ -1,0 +1,10 @@
+package {{.Module}}
+
+import (
+	"{{.Path}}/internal/module/{{.Module}}/repository"
+	"{{.Path}}/internal/module/{{.Module}}/service"
+)
+
+func New() service.{{.Title}} {
+	return service.New{{.Title}}(repository.Memory{})
+}

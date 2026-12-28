@@ -1,0 +1,25 @@
+BIN_DIR ?= bin
+VERSION ?= dev
+COMMIT ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo unknown)
+BUILT_AT ?= $(shell date -u +%Y-%m-%dT%H:%M:%SZ)
+INFO := {{.}}/internal/pkg/buildinfo
+FLAGS := -X $(INFO).Version=$(VERSION) -X $(INFO).Commit=$(COMMIT) -X $(INFO).BuiltAt=$(BUILT_AT)
+
+.PHONY: build test test-race lint gen-model
+build:
+	mkdir -p "$(BIN_DIR)"
+	go build -trimpath -ldflags "$(FLAGS)" -o "$(BIN_DIR)/" ./cmd/*_bff
+test:
+	go test -count=1 ./...
+test-race:
+	go test -race -count=1 ./...
+lint:
+	go vet ./...
+	test -z "$$(gofmt -l cmd internal tools)"
+	go mod verify
+
+DATABASE ?= default
+BFF ?= web_bff
+CONFIG_ENV ?= dev
+gen-model:
+	go run ./tools/modelgen -database "$(DATABASE)" -app "$(BFF)" -env "$(CONFIG_ENV)" -tables "$(TABLES)" -config "$(CONFIG_FILE)"

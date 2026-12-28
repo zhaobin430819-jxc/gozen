@@ -1,5 +1,16 @@
 # GoZen 升级指南
 
+## 从 v0.2.2 升级至 v0.3.0
+
+既有 Web、App 的接口、配置、环境变量、默认地址及数据库结构保持不变。Go 版本仍为 1.27.5。CLI 直接使用项目已有版本的 `golang.org/x/mod` 和 `go.yaml.in/yaml/v3`，go.sum 未变。
+
+1. 保留 v0.2.2 的二进制、配置和运行参数。在源码根目录执行 `make lint test-race test-standalone test-cli`，再执行 `make build build-cli VERSION=v0.3.0 BIN_DIR=bin/v0.3.0`。核对三个可执行文件的 `version` 输出。原有 `make build-web` 和 `make build-app` 仍可单独使用。
+2. `make build` 现在编译全部 `cmd/*_bff`。已有其他同名目录时，确认它们是可构建的命令入口。新端名使用小写字母开头的小写字母和数字，再加 `_bff`。新端需设置监听地址，生成器会写入各环境配置。
+3. 需要创建新项目时，按 [CLI 指南](docs/cli.md) 在支持 `flock` 的 Unix 本地文件系统中选择空目录生成。新项目默认关闭 MySQL 和 Redis，dev 开启文档。现有业务项目按需合并配置加载、构建脚本及相关包的变更。使用早期预览版生成过项目时，检查 `gen-model` 目标是否传递 `BFF`、`CONFIG_ENV` 和 `DATABASE`。新增服务的部署清单与权限由业务项目维护。
+4. 使用原有生产配置校验并逐端切换，确认 `status`、`/healthz`、`/readyz` 和生产环境文档关闭。涉及容器交付时执行 `make verify-release VERSION=v0.3.0`。
+
+**回退**　正常停止升级后的进程，按原启动参数恢复 v0.2.2 的二进制和配置，复查状态及探针。无需数据库迁移。新增端应单独停止。生成命令会写入项目源码，撤销时按版本控制记录回退，保留后续手工修改。替换 CLI 不会修改已经生成的项目。
+
 ## 从 v0.2.1 升级至 v0.2.2
 
 无需修改业务接口、配置、数据库结构或 Go 模块依赖。生产环境保持原有 MySQL 路由策略。写后强读使用 `Primary`，运维侧监测复制延迟。

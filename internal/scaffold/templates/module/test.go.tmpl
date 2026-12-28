@@ -1,0 +1,24 @@
+package {{.Module}}
+
+import (
+	"context"
+	"errors"
+	"testing"
+
+	"{{.Path}}/internal/module/{{.Module}}/service"
+)
+
+func TestDetail(t *testing.T) {
+	s := New()
+	if got, err := s.Detail(t.Context(), 1); err != nil || got.ID != 1 || got.Name == "" {
+		t.Fatal(got, err)
+	}
+	if _, err := s.Detail(t.Context(), 2); !errors.Is(err, service.ErrNotFound) {
+		t.Fatal("应返回未找到", err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if _, err := s.Detail(ctx, 1); !errors.Is(err, context.Canceled) {
+		t.Fatal("取消信号未传递到仓储", err)
+	}
+}

@@ -1,0 +1,124 @@
+package scaffold
+
+import (
+	"bytes"
+	"fmt"
+	"io/fs"
+	"os"
+	"slices"
+	"strings"
+
+	"golang.org/x/mod/modfile"
+	"golang.org/x/mod/module"
+	"gozen.com/framework"
+)
+
+const sourceModule = "gozen.com/framework"
+
+func checkProjectPath(name string) error {
+	if err := module.CheckPath(name); err != nil {
+		return fmt.Errorf("无效的 Go 模块路径: %w", err)
+	}
+	// 生成的所有包都要在模块路径下追加导入路径，末尾的 vendor 同样会改变导入语义。
+	if slices.Contains(strings.Split(name, "/"), "vendor") {
+		return fmt.Errorf("Go 模块路径 %q 不能包含独立的 vendor 目录", name)
+	}
+	return nil
+}
+
+// Init 生成独立 Go Module。启动脚手架不依赖工作目录中的源代码、Git 或网络。
+func Init(dir, modulePath string) error {
+	if err := checkProjectPath(modulePath); err != nil {
+		return err
+	}
+	if err := os.MkdirAll(dir, 0755); err != nil {
+		return err
+	}
+	root, closeProject, err := openForGeneration(dir)
+	if err != nil {
+		return err
+	}
+	defer closeProject()
+	entries, err := fs.ReadDir(root.FS(), ".")
+	if err != nil {
+		return err
+	}
+	if len(entries) != 0 {
+		return fmt.Errorf("初始化需要空目录，%s 已有文件", dir)
+	}
+
+	out := files{}
+	err = fs.WalkDir(gozen.Skeleton, ".", func(name string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.IsDir() {
+			return err
+		}
+		data, err := gozen.Skeleton.ReadFile(name)
+		if err != nil {
+			return err
+		}
+		switch {
+		case name == "go.mod":
+			mod, err := modfile.Parse(name, data, nil)
+			if err != nil {
+				return err
+			}
+			if err := mod.AddModuleStmt(modulePath); err != nil {
+				return err
+			}
+			// 生成项目不包含 CLI，这两个库仅由框架已有依赖间接引入。
+			req := make([]*modfile.Require, 0, len(mod.Require))
+			for _, r := range mod.Require {
+				indirect := r.Indirect || r.Mod.Path == "golang.org/x/mod" || r.Mod.Path == "go.yaml.in/yaml/v3"
+				req = append(req, &modfile.Require{Mod: r.Mod, Indirect: indirect})
+			}
+			mod.SetRequireSeparateIndirect(req)
+			data, err = mod.Format()
+			if err != nil {
+				return err
+			}
+		case strings.HasSuffix(name, ".go"):
+			data = rewriteImports(data, modulePath)
+		}
+		out[name] = data
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	for _, name := range []string{"Makefile", "README.md"} {
+		if err := out.render(name, "project/"+name+".tmpl", modulePath); err != nil {
+			return err
+		}
+	}
+	for i, name := range []string{"web_bff", "app_bff"} {
+		if err := out.configs(name, 8180+i); err != nil {
+			return err
+		}
+	}
+	return out.write(root)
+}
+
+func rewriteImports(src []byte, modulePath string) []byte {
+	return bytes.ReplaceAll(src, []byte(`"`+sourceModule+"/"), []byte(`"`+modulePath+"/"))
+}
+
+// 增量命令只读取目标项目，沿用其模块声明。
+func project(root *os.Root) (string, error) {
+	data, err := root.ReadFile("go.mod")
+	if err != nil {
+		return "", fmt.Errorf("请在 GoZen 项目根目录运行: %w", err)
+	}
+	mod, err := modfile.Parse("go.mod", data, nil)
+	if err != nil || mod.Module == nil {
+		return "", fmt.Errorf("go.mod 中缺少有效的模块路径")
+	}
+	if err := checkProjectPath(mod.Module.Mod.Path); err != nil {
+		return "", err
+	}
+	for _, name := range []string{"internal/app/application.go", "internal/pkg/bffname/name.go"} {
+		if info, err := root.Lstat(name); err != nil || !info.Mode().IsRegular() {
+			return "", fmt.Errorf("缺少 %s，请使用 v0.3.0 的 GoZen 项目", name)
+		}
+	}
+	return mod.Module.Mod.Path, nil
+}

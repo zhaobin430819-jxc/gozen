@@ -1,0 +1,20 @@
+package repository
+
+import (
+	"context"
+
+	"{{.Path}}/internal/module/{{.Module}}/model"
+)
+
+// Memory 提供一条只读样例，替换为真实仓储时保留上下文和未命中语义。
+type Memory struct{}
+
+func (Memory) Find(ctx context.Context, id int64) (model.{{.Title}}, bool, error) {
+	if err := ctx.Err(); err != nil {
+		return model.{{.Title}}{}, false, err
+	}
+	if id != 1 {
+		return model.{{.Title}}{}, false, nil
+	}
+	return model.{{.Title}}{ID: id, Name: "示例记录"}, true, nil
+}

@@ -12,6 +12,8 @@ jobs:
           go-version-file: go.mod
       - name: 静态检查、竞态测试、双端 OpenAPI 契约与构建
         run: make lint test-race build
+      - name: 独立命令、空目录项目生成和第三端启动
+        run: make build-cli test-cli
       - run: docker compose -f deploy/docker/compose.yaml config --quiet
       - name: 隔离联调、主从故障与双进程缓存恢复
         run: make verify-release

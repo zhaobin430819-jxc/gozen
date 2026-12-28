@@ -1,0 +1,10 @@
+package dto
+
+type {{.Title}}Path struct {
+	ID int64 `uri:"id" validate:"required,min=1" example:"1"`
+}
+
+type {{.Title}}Response struct {
+	ID int64 `json:"id"`
+	Name string `json:"name"`
+}
