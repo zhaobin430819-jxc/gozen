@@ -5,6 +5,7 @@
 !/configs/*/dev.yaml
 !/configs/*/test.yaml
 !/configs/*/prod.yaml
+!/configs/shared/*.prod.yaml
 .env
 *.log
 *.pid

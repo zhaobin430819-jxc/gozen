@@ -194,7 +194,27 @@ health:
 
 interval 和 timeout 控制可选组件的后台检查，closeTimeout 是共享关闭预算。启动和就绪探针分别使用 server.startupTimeout、server.probeTimeout。调整关闭预算时请同步预留 runtime.stopTimeout。调用 `deps.Resources.Status("mysql.default")` 获取状态和是否存在，状态包括 starting、running、healthy、unavailable、stopped。
 
-路由组装时用 `bootstrap.Lookup[Sender](deps.Resources, "sms")` 获取已启动且满足指定接口的组件。不存在或类型不匹配返回 false。
+路由组装时可用 `bootstrap.Lookup[Sender](deps.Resources, "sms")` 取得已启动组件的快照。可选扩展应在组装时使用 `Bind`，把返回的调用函数注入适配器。即使第一次 Start 超时，调用方仍能绑定已经注册的组件。缺少组件或接口不匹配时返回 false。
+
+```go
+type Sender interface {
+    Send(context.Context, string) error
+}
+
+func bindSMS(r *bootstrap.Resources) (func(context.Context, string) error, error) {
+    use, ok := bootstrap.Bind[Sender](r, "sms")
+    if !ok {
+        return nil, errors.New("短信组件未注册或接口不匹配")
+    }
+    return func(ctx context.Context, text string) error {
+        return use(func(s Sender) error { return s.Send(ctx, text) })
+    }, nil
+}
+```
+
+若调用方也是 Provider，声明 `DependsOn: []string{"sms"}` 即可在其工厂中绑定。可选依赖首次通过 Health 之前、探测失败期间或应用开始关闭后，调用会返回 `bootstrap.ErrUnavailable`。调用方可用 `errors.Is` 判断并按业务约定降级。后续探测成功，同一个调用函数即可继续工作。必需组件启动成功后可直接调用。健康状态只代表最近一次检查，实际发送错误会原样返回。
+
+关闭时框架拒绝新调用，并等待已经进入的回调返回。回调必须传递有时限的上下文，不要把借用的组件带出回调，也不要在回调内关闭资源集合。详见[恢复和关闭并发测试](../internal/bootstrap/bind_test.go)。
 
 ### 命名 HTTP 客户端
 
@@ -248,4 +268,6 @@ errcode.Wrap 在首次包装时捕获位置，保留 errors.Is 和 errors.As。�
 
 `make lint test-race test-standalone` 不需要外部服务。真实多实例、缓存和事务测试使用隔离的 INTEGRATION_MYSQL_DSN 与 INTEGRATION_REDIS_ADDR，执行 `make test-integration`。CI 在示例库迁移后执行模型生成并编译结果，见 [工作流](../.github/workflows/ci.yml)。
 
-使用 Docker Compose 和 openssl 执行 `make verify-release`，在独立 MySQL、Redis 和 Grafana Alloy 中验证连接池路由、缓存失效、事务、外部 OTLP 采集及示例仓储，并在临时目录生成和编译模型。结束后只清理本次 Compose 项目和生成目录。
+准备支持 `include` 的 Docker Compose、OpenSSL 和 curl，执行 `make verify-release`。首次运行需下载基础镜像、Go 依赖及临时 Goose CLI。脚本使用随机项目名和回环端口，构建两端镜像，验证生产配置、探针、文档关闭及正常停止。在隔离 MySQL 中应用示例迁移和临时测试迁移，仅回退测试迁移并核对表。随后验证连接池路由、Redis 缓存失效、事务、Grafana Alloy 采集及示例仓储，在临时目录生成并编译模型。
+
+脚本退出时清理本次项目的容器、卷、网络、本地构建的镜像和临时目录。共享基础镜像和构建缓存会保留。运行 `sh integration/verify.sh --fail-after-start` 可在服务启动后模拟失败，清理成功时保留预期退出码 42，清理失败时返回 1。

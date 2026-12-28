@@ -15,11 +15,10 @@ func (l *lifecycle) Status(name string) (string, bool) {
 	return e.state.Load().(string), true
 }
 func (r *lifecycle) Check(ctx context.Context) error {
-	r.gate.RLock()
-	defer r.gate.RUnlock()
-	if r.closed {
+	if !r.begin() {
 		return context.Canceled
 	}
+	defer r.workers.Done()
 	for _, check := range r.checks {
 		if err := check(ctx); err != nil {
 			return err
@@ -35,7 +34,7 @@ func (e *entry) watch(log *slog.Logger) func(context.Context) error {
 			err = e.item.Start(ctx)
 			e.started.Store(err == nil)
 		}
-		if err == nil {
+		if err == nil && ctx.Err() == nil {
 			err = e.item.Health(ctx)
 		}
 		if ctx.Err() == context.DeadlineExceeded {

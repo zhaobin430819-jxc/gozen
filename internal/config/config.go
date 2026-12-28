@@ -91,7 +91,7 @@ func (c Config) Validate() error {
 	if err := c.HTTPClient.validate(); err != nil {
 		return err
 	}
-	if err := c.Runtime.validate(c.File, c.Server.ShutdownTimeout); err != nil {
+	if err := c.Runtime.validate(c.File, c.stopBudget()); err != nil {
 		return err
 	}
 	return c.CORS.validate()

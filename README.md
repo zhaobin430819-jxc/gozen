@@ -1,10 +1,20 @@
 # GoZen · Gin 双 BFF 框架
 
-[v0.2.0 更新记录](CHANGELOG.md) · [升级指南](UPGRADE.md)
+[v0.2.1 更新记录](CHANGELOG.md) · [升级指南](UPGRADE.md)
 
 Go module 为 `gozen.com/framework`。Web、App 分别编译成独立的 Unix 可执行文件，各自管理配置、连接池、HTTP 服务、PID 和日志。两个进程各自注册健康探针和 Hello 接口，通过进程内调用复用同一套问候服务。
 
 [GoZen 扩展指南](docs/extensions.md) 包含多文件配置、命名数据源、缓存、生命周期、HTTP 客户端、OpenAPI、代码生成和追踪示例。使用 dev 配置启动后，可访问 [Web 接口文档](http://127.0.0.1:8180/docs) 或 [App 接口文档](http://127.0.0.1:8181/docs)。
+
+## 开发文档导航
+
+| 任务 | 文档 |
+| --- | --- |
+| 启动双端、理解架构、按示例新增接口或业务模块 | [开发手册](docs/development.md) |
+| 统一目录、接口、配置、组件与测试约定 | [开发规范与评审清单](docs/standards.md) |
+| 核对 v0.2.0 的实现范围、验证缺口和处理优先级 | [待完善清单](docs/backlog.md) |
+| 查看 v0.2.1 至 v1.0.0 的分期目标与验收条件 | [版本迭代路线](docs/roadmap.md) |
+| 查询配置样例、组件使用和上线操作 | [扩展指南](docs/extensions.md) · [使用与部署](docs/framework.md) |
 
 ## Hello 全链路示例
 
@@ -106,7 +116,7 @@ GIN_MODE=release bin/web_bff serve --env prod
 GIN_MODE=release bin/app_bff serve --env prod
 ```
 
-按 Ctrl+C 或让管理器发 SIGTERM。程序先把就绪状态改为 false，再调用 HTTP Shutdown，默认最多等待 12 秒。在途请求完成后，依次关闭 Redis 和 MySQL，最后同步普通文件日志并释放 PID 锁。超过期限会关闭剩余 HTTP 连接，第二次信号可中断等待。外部管理器的停止期限应长于应用的关机期限。
+按 Ctrl+C 或让管理器发 SIGTERM。程序先把就绪状态改为 false，再调用 HTTP Shutdown，默认最多等待 12 秒。超过期限会关闭剩余 HTTP 连接，第二次信号可中断等待。随后停止探测，等待在途组件调用结束，逆序关闭组件，最后同步普通文件日志并释放 PID 锁。`stop` 默认等待 21 秒，调整排空或组件时限时请同步核对[外部管理器的停止期限](docs/framework.md#配置约定)。
 
 **本地或裸机可选择后台模式**。同一实例不要与前台托管混用。请使用编译好的二进制。以下启动、探针和关机示例使用本地环境。
 
@@ -210,7 +220,7 @@ go test ./...
 go test -race ./...
 ```
 
-执行 `make verify-release` 可使用 Docker Compose 在临时环境验证 MySQL 读写路由、Redis 缓存、示例仓储、OTLP 采集和模型生成。详见[扩展指南](docs/extensions.md)。
+执行 `make verify-release` 可在隔离环境验证双端镜像、Goose 迁移与回退、MySQL 读写路由、Redis 缓存、示例仓储、OTLP 采集和模型生成。详见[扩展指南](docs/extensions.md)。
 
 默认测试不依赖 MySQL 或 Redis。使用 `make test-standalone` 可运行无外部依赖的双进程测试。集成测试使用临时目录、随机回环端口和实际编译的两个二进制。选用隔离的 MySQL 8 测试库和 Redis，测试会调用探针和 Hello 接口，事务测试会创建连接级临时表，需要 CREATE TEMPORARY TABLES 权限。两个 BFF 无需创建示例表。也可直接注入独立的 INTEGRATION 环境变量。
 

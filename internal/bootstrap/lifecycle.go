@@ -26,7 +26,7 @@ type lifecycle struct {
 	stops    []context.CancelFunc
 	workers  sync.WaitGroup
 	once     sync.Once
-	gate     sync.RWMutex
+	gate     sync.Mutex
 	closed   bool
 	monitors []func()
 }
@@ -125,7 +125,18 @@ func (r *Resources) start(ctx context.Context, log *slog.Logger, p Provider) err
 	return ctx.Err()
 }
 
-// Close 等待后台任务退出，逆序关闭所有成功启动的组件。
+// begin 将调用登记与停止接收新调用互斥，执行用户代码时不持锁。
+func (l *lifecycle) begin() bool {
+	l.gate.Lock()
+	defer l.gate.Unlock()
+	if l.closed {
+		return false
+	}
+	l.workers.Add(1)
+	return true
+}
+
+// Close 等待后台任务、就绪检查和已进入的组件调用退出，逆序关闭所有成功启动的组件。
 func (l *lifecycle) Close() (err error) {
 	l.once.Do(func() {
 		l.gate.Lock()

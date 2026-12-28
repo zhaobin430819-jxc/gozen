@@ -131,7 +131,7 @@ httpClient:
 
 # 进程管理。相对路径以本文件所在目录为基准。
 runtime:
-  stopTimeout: 0s  # 零表示关机超时加五秒，显式值须大于 server.shutdownTimeout。
+  stopTimeout: 0s  # 零表示自动计算完整停机预算，显式值不得更短。
   runDir: ../../run/web_bff
   pidFile: ../../run/web_bff/web_bff.pid
   logFile: ../../run/web_bff/web_bff.log

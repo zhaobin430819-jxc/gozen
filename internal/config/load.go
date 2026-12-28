@@ -68,10 +68,12 @@ func load(name string, opts Options, runtimeOnly bool) (Config, error) {
 	if runtimeOnly {
 		var subset struct {
 			Runtime Runtime
+			Health  struct{ Timeout, CloseTimeout time.Duration }
 			Server  struct{ ShutdownTimeout time.Duration }
 		}
 		err = v.Unmarshal(&subset)
 		c.Runtime = subset.Runtime
+		c.Health.Timeout, c.Health.CloseTimeout = subset.Health.Timeout, subset.Health.CloseTimeout
 		c.Server.ShutdownTimeout = subset.Server.ShutdownTimeout
 	} else {
 		err = v.UnmarshalExact(&c)
@@ -86,11 +88,11 @@ func load(name string, opts Options, runtimeOnly bool) (Config, error) {
 		}
 	}
 	c.Log.resolveFormat(c.Env)
-	if err := c.Runtime.resolve(name, abs, c.Server.ShutdownTimeout); err != nil {
+	if err := c.Runtime.resolve(name, abs, c.stopBudget()); err != nil {
 		return Config{}, err
 	}
 	if runtimeOnly {
-		err = c.Runtime.validate(c.File, c.Server.ShutdownTimeout)
+		err = c.Runtime.validate(c.File, c.stopBudget())
 	} else {
 		err = c.Validate()
 	}

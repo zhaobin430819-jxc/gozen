@@ -1,4 +1,5 @@
 # 生产环境。通过 WEB_BFF_MYSQL_DSN 和 WEB_BFF_REDIS_PASSWORD 注入凭据。
+includes: [../shared/runtime.prod.yaml]
 env: prod
 server:
   addr: "127.0.0.1:8380"
@@ -37,7 +38,7 @@ redis:
 cache:
   ttl: 5m
 runtime:
-  # 设为零时使用关机超时加五秒。
+  # 设为零时使用排空、探测和关闭超时之和再加五秒。
   stopTimeout: 0s
   # PID 文件和后台日志文件由运行目录及进程名自动生成。
   runDir: ../../run/web_bff/prod

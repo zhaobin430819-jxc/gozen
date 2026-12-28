@@ -1,4 +1,15 @@
-# 升级至 GoZen v0.2.0
+# GoZen 升级指南
+
+## 从 v0.2.0 升级至 v0.2.1
+
+1. 备份两端原有二进制、配置目录及运行环境。旧单文件配置仍可用。使用本版生产模板时一并部署 `configs/shared/runtime.prod.yaml`，保持目录结构。
+2. 检查 `runtime.stopTimeout` 和两端的 `*_RUNTIME_STOP_TIMEOUT`。建议保留 `0s` 自动计算。非零值至少为 `server.shutdownTimeout + health.timeout + health.closeTimeout + 5s`，默认共 21 秒。显式值过短会导致启动、status 和 stop 校验失败。管理命令需使用与服务一致的超时配置，无需数据库凭据。相应调整外部管理器的停止时限。
+3. 已使用 `Lookup` 的必需组件可保持原样。可选扩展若要在原服务实例中恢复，请按[适配器示例](docs/extensions.md#生命周期与出站请求)改用 `Bind`，处理 `ErrUnavailable` 并向回调传递请求时限。
+4. 执行 `make lint test-race test-standalone`、`make build VERSION=v0.2.1 BIN_DIR=bin/v0.2.1` 和 `make verify-release VERSION=v0.2.1`。两端分别运行 `config validate --env prod`。在隔离环境使用实际部署配置核对探针和关机日志。
+
+**回退**　用当前版本的管理命令停机，恢复 v0.2.0 二进制、配置与环境变量后重新启动。两端的 `/healthz` 和 `/readyz` 均应返回 200。此次升级无需业务库迁移。隔离验证只回退临时测试迁移，不对已有的问候模板表执行删除操作。
+
+## 升级至 GoZen v0.2.0
 
 将自有代码的旧模块导入前缀改为 `gozen.com/framework`，并更新自定义构建脚本的链接参数。模块路径本身不会自动配置域名或远程托管。
 

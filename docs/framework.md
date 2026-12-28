@@ -8,7 +8,7 @@
 
 ```sh
 make lint test-race test-standalone
-make build VERSION=v1.0.0
+make build VERSION=v0.2.1
 bin/web_bff version
 WEB_BFF_MYSQL_ENABLED=false WEB_BFF_REDIS_ENABLED=false WEB_BFF_TELEMETRY_METRICS_ADDR=127.0.0.1:9180 bin/web_bff serve --env dev
 ```
@@ -32,11 +32,13 @@ curl -i http://127.0.0.1:9180/metrics
 | server.maxBodyBytes | 2097152 | 超限为 413 / 41300，无长度请求在读取到超限处报告 |
 | mysql.dialTimeout、readTimeout、writeTimeout | 3s、5s、5s | DSN 中显式设置的非零驱动超时优先 |
 | mysql.queryTimeout | 3s | 供仓储适配器派生查询超时上下文 |
-| runtime.stopTimeout | 0s | 自动使用 server.shutdownTimeout 加 5 秒，显式值必须更长 |
+| runtime.stopTimeout | 0s | 自动计算 server.shutdownTimeout + health.timeout + health.closeTimeout + 5 秒，非零值不得更短 |
 | telemetry.metricsAddr | 空 | 启用时单独监听，两个进程应使用不同端口 |
 | telemetry.tracing | false | 开启 OTLP/HTTP 请求追踪 |
 
 请求超时采用协作取消。服务和仓储都要传递调用方上下文，避免自行派生后台任务。已经写出的响应不会重写。HTTP 读写超时仍独立生效，建议写超时大于业务超时。服务端主动停机时先排空请求，再关闭追踪和基础设施。管理后台进程时用相同的配置路径和运行目录，status、stop 无需 DSN。
+
+默认按 HTTP 排空 12 秒、后台探测退出 2 秒、组件共享关闭 2 秒和日志及进程退出缓冲 5 秒计算，共 21 秒。把 `health.closeTimeout` 提高到 8 秒后，预算增至 27 秒。此时应同步调高 Compose 的 `stop_grace_period` 和 systemd 的 `TimeoutStopSec`，示例的 25 秒已不足。管理命令也要能读取上述时限引用的环境变量。忽略取消的回调仍可能超时。
 
 ## 资源生命周期
 
@@ -57,7 +59,7 @@ curl -i http://127.0.0.1:9180/metrics
 
 ## 迁移和集成测试
 
-安装 Goose CLI v3.27.0，安装命令见 [CI 工作流](../.github/workflows/ci.yml)。向环境注入独立测试数据库的 GOOSE_DBSTRING，指定已存在的 MySQL 库，建议启用 parseTime。执行前确认目标与备份。应用启动时不会迁移。
+使用以下命令前，安装 Goose CLI v3.27.0。可参考[隔离验证脚本](../integration/verify.sh)中的 go install 命令，省略临时 GOBIN 设置。向环境注入独立测试数据库的 GOOSE_DBSTRING，指定已存在的 MySQL 库，建议启用 parseTime。执行前确认目标与备份。应用启动时不会迁移。
 
 ```sh
 make migration-status
@@ -76,5 +78,6 @@ make migration-status
 ## 部署
 
 - Docker Compose 示例以非特权用户运行两个内置模板服务，关闭 MySQL 和 Redis。运行 `docker compose -f deploy/docker/compose.yaml up --build`，访问本机 8380 和 8381 端口。正式部署请按需覆盖依赖开关、地址和凭据。单独使用镜像时需提供可写的运行目录。
+- 两端的 prod.yaml 都通过 includes 引用 [runtime.prod.yaml](../configs/shared/runtime.prod.yaml)。[镜像构建清单](../.dockerignore)只放行两个生产入口和 `configs/shared/*.prod.yaml`。其他独立配置需显式加入清单或按引用路径只读挂载。不要将密钥放在镜像内。可用 `GOZEN_WEB_PORT`、`GOZEN_APP_PORT` 覆盖宿主机端口。
 - systemd 使用 [模板单元](../deploy/systemd/gin-bff@.service)。将 bin 和 configs 放在 /opt/gin-bff，准备 gin-bff 账户。每个实例读取 /etc/gin-bff/web_bff.env 或 app_bff.env，限制文件访问权限。分别设置 WEB_BFF_RUNTIME_RUN_DIR=/run/gin-bff-web_bff 和 APP_BFF_RUNTIME_RUN_DIR=/run/gin-bff-app_bff，按配置注入依赖。安装模板后使用 gin-bff@web_bff.service 和 gin-bff@app_bff.service 管理实例。
-- GitHub Actions 使用独立 MySQL、Redis 服务执行检查、迁移和集成测试。版本来自 Make 的 VERSION、COMMIT、BUILT_AT 参数，缺少 Git 元数据时提交标识为 unknown。
+- GitHub Actions 调用 `make verify-release`，另行注入一次启动后故障检查清理结果。使用 `make verify-release VERSION=v0.2.1 COMMIT="$(git rev-parse --short HEAD)"` 可在本地指定镜像版本和提交标识。

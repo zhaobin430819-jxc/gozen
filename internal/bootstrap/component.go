@@ -13,7 +13,7 @@ type Component interface {
 // Factory 在内置资源完成初始化后构造扩展组件，每个应用实例单独创建。
 type Factory func(*Resources) Component
 
-// Provider 声明组件的前置依赖，工厂仅在依赖启动后执行。
+// Provider 声明组件的前置依赖。DependsOn 只保证启动尝试的顺序，可选依赖仍可能离线。
 type Provider struct {
 	Name      string
 	DependsOn []string

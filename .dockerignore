@@ -4,6 +4,6 @@
 !go.sum
 !cmd/
 !internal/
-!configs/
-configs/*/*.yaml
-!configs/*/prod.yaml
+!configs/web_bff/prod.yaml
+!configs/app_bff/prod.yaml
+!configs/shared/*.prod.yaml

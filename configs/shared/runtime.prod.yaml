@@ -1,0 +1,5 @@
+health:
+  timeout: 2s
+  closeTimeout: 2s
+docs:
+  enabled: false

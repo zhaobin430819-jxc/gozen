@@ -37,7 +37,7 @@ redis:
 cache:
   ttl: 5m
 runtime:
-  # 设为零时使用关机超时加五秒。
+  # 设为零时使用排空、探测和关闭超时之和再加五秒。
   stopTimeout: 0s
   # PID 文件和后台日志文件由运行目录及进程名自动生成。
   runDir: ../../run/web_bff/test

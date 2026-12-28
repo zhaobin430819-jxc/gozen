@@ -61,8 +61,12 @@ func expandFile(v *viper.Viper, runtimeOnly bool, overridden map[string]bool) er
 		if overridden[key] || !v.InConfig(key) {
 			continue
 		}
-		if runtimeOnly && !strings.HasPrefix(key, "runtime.") && key != "server.shutdowntimeout" {
-			continue
+		if runtimeOnly && !strings.HasPrefix(key, "runtime.") {
+			switch key {
+			case "server.shutdowntimeout", "health.timeout", "health.closetimeout":
+			default:
+				continue
+			}
 		}
 		value, err := expandValue(v.Get(key))
 		if err != nil {
