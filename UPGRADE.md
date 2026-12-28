@@ -1,5 +1,15 @@
 # GoZen 升级指南
 
+## 从 v0.2.1 升级至 v0.2.2
+
+无需修改业务接口、配置、数据库结构或 Go 模块依赖。生产环境保持原有 MySQL 路由策略。写后强读使用 `Primary`，运维侧监测复制延迟。
+
+1. 多级缓存重新订阅时直接清空本地副本。检查 `GetOrLoad` 调用方是否能处理 `cache.ErrMiss`。回源期间发生同键失效或重连时，框架会重新读取当前值，键已不存在时返回该错误。核对 Redis 超时、缓存 TTL 和[发布失败及重连计数](docs/extensions.md#缓存操作与失效通知)。
+2. 执行 `make lint test-race test-standalone` 和 `make build VERSION=v0.2.2 BIN_DIR=bin/v0.2.2`。自定义业务路由的项目应按实际契约维护 [OpenAPI 测试基线](internal/bff/openapi_test.go)，包括字符串长度、数值范围和数组长度的上下限。
+3. 执行 `make verify-release VERSION=v0.2.2`。脚本会额外启动一个 MySQL 节点和一个缓存进程，生成临时凭据并核对容器归属。提前退出演练会验证从库恢复连接与复制，无需为业务用户增加管理权限。
+
+**回退**　正常停止两端进程，恢复 v0.2.1 的二进制和配置，检查 `/healthz`、`/readyz`。回退后新增的两项指标不再提供，需同步调整相关告警。无需执行数据库回退。
+
 ## 从 v0.2.0 升级至 v0.2.1
 
 1. 备份两端原有二进制、配置目录及运行环境。旧单文件配置仍可用。使用本版生产模板时一并部署 `configs/shared/runtime.prod.yaml`，保持目录结构。

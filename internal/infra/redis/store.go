@@ -19,6 +19,9 @@ func (c *Client) Get(ctx context.Context, key string) ([]byte, error) {
 func (c *Client) Set(ctx context.Context, key string, v []byte, ttl time.Duration) error {
 	return c.client.Set(ctx, key, v, ttl).Err()
 }
+func (c *Client) SetIfAbsent(ctx context.Context, key string, v []byte, ttl time.Duration) (bool, error) {
+	return c.client.SetNX(ctx, key, v, ttl).Result()
+}
 func (c *Client) Delete(ctx context.Context, key string) error { return c.client.Del(ctx, key).Err() }
 func (c *Client) ReadTTL(ctx context.Context, key string) ([]byte, time.Duration, error) {
 	p := c.client.TxPipeline()

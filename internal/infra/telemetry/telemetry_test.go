@@ -46,3 +46,32 @@ func TestCacheMetrics(t *testing.T) {
 		}
 	}
 }
+
+type metricStore struct{ *cache.Memory }
+
+func (s metricStore) ReadTTL(ctx context.Context, key string) ([]byte, time.Duration, error) {
+	v, err := s.Get(ctx, key)
+	return v, time.Minute, err
+}
+
+func TestInvalidationMetrics(t *testing.T) {
+	m := &cache.Multi{Local: cache.NewMemory(1), Remote: metricStore{cache.NewMemory(1)},
+		Publish: func(context.Context, string) error { return context.DeadlineExceeded }}
+	c := &cache.Cache{Store: m, TTL: time.Minute}
+	handler := (&Observer{}).metrics(nil, nil, c)
+	m.Subscribed()
+	m.Subscribed()
+	if err := c.Set(t.Context(), "key", nil, 0); err == nil {
+		t.Fatal("应返回发布错误")
+	}
+	if err := c.Delete(t.Context(), "key"); err == nil {
+		t.Fatal("应返回发布错误")
+	}
+	w := httptest.NewRecorder()
+	handler.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/metrics", nil))
+	for _, line := range []string{"cache_invalidation_publish_errors_total 2\n", "cache_invalidation_reconnects_total 1\n"} {
+		if !strings.Contains(w.Body.String(), line) {
+			t.Fatal("缺少指标", line)
+		}
+	}
+}

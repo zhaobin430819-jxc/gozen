@@ -76,7 +76,7 @@ func TestHelloEndpoints(t *testing.T) {
 	}
 }
 
-func helloRouter(t *testing.T, router routerFactory, prefix string) http.Handler {
+func helloRouter(t *testing.T, router routerFactory, prefix string) *gin.Engine {
 	t.Helper()
 	v, err := validator.New()
 	if err != nil {

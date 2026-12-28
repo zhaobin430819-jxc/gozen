@@ -132,6 +132,17 @@ value, err := cache.Get[User](ctx, store, "user:42")
 - Stats 提供 Hits、Misses 和 HitRate()，指标端点提供 cache_hits_total、cache_misses_total 和 cache_hit_ratio。后端错误不计入命中率。
 - multi 配置相同频道与命名空间后，Set、Delete 通过 Redis Pub/Sub 通知其他进程删除本地副本。订阅重连时清空本地副本。频道留空时仅在本进程更新。直接修改 Redis 不会发通知。通知可能丢失，发布失败时远端写入可能已经成功。强一致读取请绕开本地缓存。
 
+断线期间其他进程可能读到旧值，最长可持续到该副本的 TTL 到期。重新订阅成功时，框架清空本地副本并更新订阅代次，无需等待在途的 Redis 请求。重连前发起的读写即使稍后返回，也无法用旧代次的数据回填本地。给缓存设置有限 TTL 和合理的 Redis 超时。不要根据发布错误直接重做业务写入。
+
+多级缓存执行 `GetOrLoad` 时，业务回源期间允许同键写入和删除。如果期间同键被修改、收到失效通知或发生重连，框架会丢弃旧的加载结果并重新读取，键不存在时返回 `cache.ErrMiss`。内存和 Redis 后端使用原子条件写入 `SetIfAbsent`，避免覆盖其他调用方已写入的值。未实现该方法的自定义多级缓存远端只能在写前复查，无法保证跨进程并发写入的原子性。
+
+启用多级缓存失效频道及指标端点后，可观察以下进程级计数。
+
+| 指标 | 含义 |
+| --- | --- |
+| `cache_invalidation_publish_errors_total` | 写入、删除或回源填充成功后，向 Redis 发布失效消息报错的次数。发布成功但没有订阅者不计入 |
+| `cache_invalidation_reconnects_total` | 首次成功订阅后再次收到订阅确认并完成清空的次数。首次订阅和失败尝试不计入 |
+
 ## MySQL 读写分离
 
 每个命名实例都可用 replicas 引用已启用的从库。留空时继续使用单库。以下三条连接分别由 WEB_BFF_MYSQL_DSN、WEB_BFF_MYSQL_EAST_DSN、WEB_BFF_MYSQL_WEST_DSN 提供。
@@ -149,6 +160,8 @@ mysql:
 ```
 
 框架复用各实例的连接池，通过 GORM dbresolver 路由。普通查询在最近一次探测健康的从库之间轮询，无可用从库时回主库。执行中失败的 SQL 不自动重放。required 为 true 的从库故障仍影响就绪检查。写操作和 WithinTransaction 事务绑定主库。写后立即读取、复杂原生 SQL 和需要强制主库的读取使用 `db.Primary(ctx)`。原生 SQL 的分类遵循 dbresolver 规则。数据库复制需要在 MySQL 侧配置，框架只负责路由。
+
+**复制延迟由运维监测。** 健康检查只判断连接是否可用。从库暂停应用日志时仍可通过 Ping，普通查询可能返回旧版本。监控应覆盖复制线程状态、延迟和应用错误。复制异常时按业务要求切换到强制主库读取。框架不会自动提升从库为主库。
 
 ## 生成模型与查询代码
 
@@ -240,6 +253,8 @@ httpClient:
 
 在开始处理并发请求前向 Before、After 分别追加请求和响应拦截器，每次尝试按顺序调用。回调错误会中止请求。流式请求也受 maxResponseBytes 和总超时约束。旧版扁平配置继续有效。
 
+未知长度的响应在读取超过上限时返回 `httpclient.ErrTooLarge`。下载中断后，已写入的字节仍留在目标中。建议先写临时文件，确认成功后再替换目标。读取响应体失败不会重新执行下载，上传中断也不会自动重发。见[回环 HTTP 测试](../internal/infra/httpclient/loopback_test.go)。
+
 出站调用共享 HTTPClient 的连接池。JSON 接收上下文、方法、URL、请求头、请求体和响应目标。默认不跟随重定向。非 2xx 返回 httpclient.StatusError，可用 errors.As 读取 Code。所有尝试共享超时，默认不重试。显式配置重试后仅 GET、HEAD 遇到传输错误或 502、503、504 才会重试，最多五次。
 
 ```yaml
@@ -266,8 +281,13 @@ errcode.Wrap 在首次包装时捕获位置，保留 errors.Is 和 errors.As。�
 
 ## 验证
 
-`make lint test-race test-standalone` 不需要外部服务。真实多实例、缓存和事务测试使用隔离的 INTEGRATION_MYSQL_DSN 与 INTEGRATION_REDIS_ADDR，执行 `make test-integration`。CI 在示例库迁移后执行模型生成并编译结果，见 [工作流](../.github/workflows/ci.yml)。
+`make lint test-race test-standalone` 需要监听回环端口，无需外部服务。[双端契约测试](../internal/bff/openapi_test.go)使用生产配置的路由前缀，比较 Gin 路由、OpenAPI 文档和独立基线。变更业务接口时同步核对请求参数位置、枚举、必填项、媒体类型、响应字段、HTTP 状态和业务码。请求与响应的嵌套字段也会检查字符串长度、数值范围和数组长度的上下限，区分显式零值与未声明。单独检查可执行 `go test ./internal/bff -run TestOpenAPI`。
+
+提供独立测试库的 INTEGRATION_MYSQL_DSN 与 INTEGRATION_REDIS_ADDR 后可运行 `make test-integration`。该命令默认跳过需要控制节点和用户权限的故障演练。请用 `make verify-release` 创建一次性环境，勿将演练变量指向共享服务。见 [CI 工作流](../.github/workflows/ci.yml)。
 
 准备支持 `include` 的 Docker Compose、OpenSSL 和 curl，执行 `make verify-release`。首次运行需下载基础镜像、Go 依赖及临时 Goose CLI。脚本使用随机项目名和回环端口，构建两端镜像，验证生产配置、探针、文档关闭及正常停止。在隔离 MySQL 中应用示例迁移和临时测试迁移，仅回退测试迁移并核对表。随后验证连接池路由、Redis 缓存失效、事务、Grafana Alloy 采集及示例仓储，在临时目录生成并编译模型。
+
+- [主从演练](../integration/replication_test.go)核对两个 MySQL 节点的容器 ID、Compose 项目、服务角色及 DSN 对应的回环端口。测试暂停从库 SQL 线程制造延迟，GTID 复制追平后再用离线模式断开普通连接。每次注入前登记独立超时的恢复操作。子测试同时触发两项故障后提前退出，父测试检查从库能否读到后续写入。回主及恢复计时包含容器控制命令和轮询。
+- [缓存演练](../integration/cache_process_test.go)在两个进程中独立创建缓存，用临时 Redis 用户模拟断线和发布被拒绝，核对失效通知、过期回源、重新订阅及退出后的订阅数。额外检查未发通知的并发写入和跨越断线窗口的慢回源，确保 Redis 中的新值保留。
 
 脚本退出时清理本次项目的容器、卷、网络、本地构建的镜像和临时目录。共享基础镜像和构建缓存会保留。运行 `sh integration/verify.sh --fail-after-start` 可在服务启动后模拟失败，清理成功时保留预期退出码 42，清理失败时返回 1。

@@ -2,11 +2,13 @@ include:
   - ../deploy/docker/compose.yaml
 
 services:
-  mysql:
+  mysql: &mysql
     image: mysql:8.4.4
+    command: ["--server-id=1", "--gtid-mode=ON", "--enforce-gtid-consistency=ON"]
     environment:
       MYSQL_DATABASE: gozen_test
-      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+      MYSQL_ROOT_PASSWORD: ${GOZEN_ADMIN_PASSWORD:?请生成临时管理密码}
+      MYSQL_ROOT_HOST: localhost
       MYSQL_USER: gozen_test
       MYSQL_PASSWORD: ${GOZEN_TEST_PASSWORD:?请生成临时测试密码}
     tmpfs:
@@ -17,6 +19,9 @@ services:
       interval: 2s
       timeout: 2s
       retries: 40
+  replica:
+    <<: *mysql
+    command: ["--server-id=2", "--gtid-mode=ON", "--enforce-gtid-consistency=ON"]
   redis:
     image: redis:7.4.2-alpine
     ports: ["127.0.0.1::6379"]

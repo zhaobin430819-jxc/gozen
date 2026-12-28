@@ -22,6 +22,7 @@ func (c *Client) Invalidate(ctx context.Context, channel string, m *cache.Multi,
 			sub.Close()
 			return nil, err
 		}
+		m.Subscribed()
 	}
 	background, cancel := context.WithCancel(context.Background())
 	m.Publish = func(ctx context.Context, k string) error { return c.client.Publish(ctx, channel, sender+k).Err() }
@@ -50,8 +51,8 @@ func (c *Client) Invalidate(ctx context.Context, channel string, m *cache.Multi,
 				}
 				switch v := msg.(type) {
 				case *redis.Subscription:
-					if local, ok := m.Local.(*cache.Memory); ok {
-						local.Clear()
+					if v.Kind == "subscribe" && v.Channel == channel {
+						m.Subscribed()
 					}
 				case *redis.Message:
 					if strings.HasPrefix(v.Payload, sender) {

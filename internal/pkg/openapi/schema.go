@@ -1,6 +1,7 @@
 package openapi
 
 import (
+	"encoding/json"
 	"reflect"
 	"slices"
 	"strconv"
@@ -76,12 +77,18 @@ func fields(t reflect.Type, tag string, seen map[reflect.Type]bool) (object, map
 			case "oneof":
 				prop["enum"] = strings.Fields(value)
 			case "min", "max":
+				if prop["type"] == "number" {
+					if _, err := strconv.ParseFloat(value, 64); err == nil && json.Valid([]byte(value)) {
+						prop[k+"imum"] = json.Number(value)
+					}
+					continue
+				}
 				n, err := strconv.Atoi(value)
 				if err != nil {
 					continue
 				}
 				switch prop["type"] {
-				case "integer", "number":
+				case "integer":
 					prop[k+"imum"] = n
 				case "string":
 					prop[k+"Length"] = n

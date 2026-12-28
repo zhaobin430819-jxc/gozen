@@ -15,7 +15,7 @@
 
 ## v0.2.x 优先处理
 
-下列问题描述保留 v0.2.0 基线。B01–B03 已在 v0.2.1 工作区通过[本地验收](../CHANGELOG.md#v021-本地验收)，远端 CI 和正式发布待确认。其余场景按路线图推进。
+下列问题描述保留 v0.2.0 基线。B01–B03 见 [v0.2.1 验收](../CHANGELOG.md#v021-本地验收)。B04–B06 已通过 [v0.2.2 本地验收](../CHANGELOG.md#v022-本地验收)，覆盖[真实主从](../integration/replication_test.go)、[双进程缓存](../integration/cache_process_test.go)、[回环 HTTP](../internal/infra/httpclient/loopback_test.go) 和[双端契约](../internal/bff/openapi_test.go)。复制延迟由运维监测，通知丢失期间仍需依靠有限 TTL 控制旧值窗口。
 
 ### B01 · P1 · 停机等待时间可能短于资源清理时间
 

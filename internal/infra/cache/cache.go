@@ -30,13 +30,22 @@ type Cache struct {
 }
 
 func (c *Cache) Set(ctx context.Context, key string, value []byte, ttl time.Duration) error {
+	return c.Store.Set(ctx, c.key(key), value, c.expiration(ttl))
+}
+
+func (c *Cache) expiration(ttl time.Duration) time.Duration {
 	if ttl <= 0 {
 		ttl = c.TTL
 	}
 	if c.Jitter > 0 && ttl > 0 {
 		ttl -= time.Duration(rand.Int64N(int64(min(ttl, c.Jitter))))
 	}
-	return c.Store.Set(ctx, c.key(key), value, ttl)
+	return ttl
+}
+
+// 条件写入由存储端原子执行，避免覆盖其他调用方刚写入的值。
+type conditionalStore interface {
+	SetIfAbsent(context.Context, string, []byte, time.Duration) (bool, error)
 }
 
 // GetOrLoad 仅在未命中时回源，同一进程中并发请求共享首次加载结果。
@@ -52,12 +61,23 @@ func (c *Cache) GetOrLoad(ctx context.Context, key string, load func(context.Con
 				err = errors.New("cache loader panic")
 			}
 		}()
-		if v, err := c.Store.Get(ctx, c.key(key)); !errors.Is(err, ErrMiss) {
+		k := c.key(key)
+		if multi, ok := c.Store.(*Multi); ok {
+			return multi.getOrLoad(ctx, k, load, c.expiration(c.TTL))
+		}
+		if v, err := c.Store.Get(ctx, k); !errors.Is(err, ErrMiss) {
 			return v, err
 		}
 		v, err := load(ctx)
 		if err != nil {
 			return nil, err
+		}
+		if store, ok := c.Store.(conditionalStore); ok {
+			inserted, err := store.SetIfAbsent(ctx, k, v, c.expiration(c.TTL))
+			if err != nil || inserted {
+				return v, err
+			}
+			return c.Store.Get(ctx, k)
 		}
 		return v, c.Set(ctx, key, v, c.TTL)
 	})
@@ -110,17 +130,29 @@ func (m *Memory) Get(ctx context.Context, key string) ([]byte, error) {
 	return bytes.Clone(item.value), nil
 }
 func (m *Memory) Set(ctx context.Context, key string, value []byte, ttl time.Duration) error {
+	_, err := m.set(ctx, key, value, ttl, false)
+	return err
+}
+
+func (m *Memory) SetIfAbsent(ctx context.Context, key string, value []byte, ttl time.Duration) (bool, error) {
+	return m.set(ctx, key, value, ttl, true)
+}
+
+func (m *Memory) set(ctx context.Context, key string, value []byte, ttl time.Duration, onlyAbsent bool) (bool, error) {
 	if err := ctx.Err(); err != nil {
-		return err
+		return false, err
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if e := m.index[key]; onlyAbsent && e != nil && time.Now().Before(e.Value.(entry).expires) {
+		return false, nil
+	}
 	m.remove(m.index[key])
 	m.index[key] = m.order.PushFront(entry{key, bytes.Clone(value), time.Now().Add(ttl)})
 	if m.order.Len() > m.max {
 		m.remove(m.order.Back())
 	}
-	return nil
+	return true, nil
 }
 func (m *Memory) Delete(ctx context.Context, key string) error {
 	if err := ctx.Err(); err != nil {

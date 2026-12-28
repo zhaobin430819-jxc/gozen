@@ -1,6 +1,6 @@
 # GoZen · Gin 双 BFF 框架
 
-[v0.2.1 更新记录](CHANGELOG.md) · [升级指南](UPGRADE.md)
+[v0.2.2 更新记录](CHANGELOG.md) · [升级指南](UPGRADE.md)
 
 Go module 为 `gozen.com/framework`。Web、App 分别编译成独立的 Unix 可执行文件，各自管理配置、连接池、HTTP 服务、PID 和日志。两个进程各自注册健康探针和 Hello 接口，通过进程内调用复用同一套问候服务。
 
@@ -220,7 +220,7 @@ go test ./...
 go test -race ./...
 ```
 
-执行 `make verify-release` 可在隔离环境验证双端镜像、Goose 迁移与回退、MySQL 读写路由、Redis 缓存、示例仓储、OTLP 采集和模型生成。详见[扩展指南](docs/extensions.md)。
+执行 `make test-race` 可检查两端 OpenAPI 契约和回环 HTTP 故障。执行 `make verify-release` 可在隔离环境验证双端镜像、Goose 迁移与回退、MySQL 主从复制与回主、双进程 Redis 缓存恢复、示例仓储、OTLP 采集和模型生成。详见[扩展指南](docs/extensions.md#验证)。
 
 默认测试不依赖 MySQL 或 Redis。使用 `make test-standalone` 可运行无外部依赖的双进程测试。集成测试使用临时目录、随机回环端口和实际编译的两个二进制。选用隔离的 MySQL 8 测试库和 Redis，测试会调用探针和 Hello 接口，事务测试会创建连接级临时表，需要 CREATE TEMPORARY TABLES 权限。两个 BFF 无需创建示例表。也可直接注入独立的 INTEGRATION 环境变量。
 

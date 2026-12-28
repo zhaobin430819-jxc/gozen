@@ -84,6 +84,12 @@ func (o *Observer) metrics(db map[string]*database.Database, cache map[string]*r
 	reg := prometheus.NewRegistry()
 	if len(stores) > 0 {
 		c := stores[0]
+		if m, ok := c.Store.(*cachekit.Multi); ok && m.Publish != nil {
+			reg.MustRegister(
+				prometheus.NewCounterFunc(prometheus.CounterOpts{Name: "cache_invalidation_publish_errors_total", Help: "缓存失效通知发布失败次数"}, func() float64 { return float64(m.PublishErrors()) }),
+				prometheus.NewCounterFunc(prometheus.CounterOpts{Name: "cache_invalidation_reconnects_total", Help: "缓存失效频道重新订阅成功次数"}, func() float64 { return float64(m.Reconnects()) }),
+			)
+		}
 		reg.MustRegister(prometheus.NewCounterFunc(prometheus.CounterOpts{Name: "cache_hits_total", Help: "缓存命中次数"}, func() float64 { return float64(c.Stats().Hits) }),
 			prometheus.NewCounterFunc(prometheus.CounterOpts{Name: "cache_misses_total", Help: "缓存未命中次数"}, func() float64 { return float64(c.Stats().Misses) }),
 			prometheus.NewGaugeFunc(prometheus.GaugeOpts{Name: "cache_hit_ratio", Help: "进程累计缓存命中率"}, func() float64 { return c.Stats().HitRate() }))

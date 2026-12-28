@@ -2,6 +2,8 @@
 # 仅在临时容器、临时生成目录中进行发布前联调。
 set -eu
 GOZEN_TEST_PASSWORD="$(openssl rand -hex 20)"
+GOZEN_ADMIN_PASSWORD="$(openssl rand -hex 20)"
+export GOZEN_ADMIN_PASSWORD
 project="gozen-check-$(openssl rand -hex 6)"
 export GOZEN_TEST_PASSWORD GOZEN_WEB_PORT="" GOZEN_APP_PORT=""
 compose() {
@@ -65,8 +67,35 @@ done
 
 mysql_addr="$(compose port mysql 3306)"
 export INTEGRATION_MYSQL_DSN="gozen_test:${GOZEN_TEST_PASSWORD}@tcp($mysql_addr)/gozen_test?parseTime=true"
+replica_addr="$(compose port replica 3306)"
+export INTEGRATION_REPLICA_DSN="gozen_test:${GOZEN_TEST_PASSWORD}@tcp($replica_addr)/gozen_test?parseTime=true"
+GOZEN_PRIMARY_CONTAINER="$(compose ps -q mysql)"
+GOZEN_REPLICA_CONTAINER="$(compose ps -q replica)"
+: "${GOZEN_PRIMARY_CONTAINER:?未找到隔离主库容器}"
+: "${GOZEN_REPLICA_CONTAINER:?未找到隔离从库容器}"
+export GOZEN_PRIMARY_CONTAINER GOZEN_REPLICA_CONTAINER GOZEN_TEST_PROJECT="$project"
+
+# 两端独立初始化同名空库，仅从迁移前的主库位置开始复制。
+root_sql() {
+  compose exec -T "$1" sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot -Ns'
+}
+replication_password="$(openssl rand -hex 16)"
+position="$(root_sql mysql <<SQL
+CREATE USER 'gozen_replica'@'%' IDENTIFIED BY '$replication_password' REQUIRE SSL;
+GRANT REPLICATION SLAVE ON *.* TO 'gozen_replica'@'%';
+SELECT @@GLOBAL.gtid_executed;
+SQL
+)"
+root_sql replica <<SQL
+SET GLOBAL gtid_purged = '+$position';
+CHANGE REPLICATION SOURCE TO SOURCE_HOST='mysql', SOURCE_USER='gozen_replica',
+  SOURCE_PASSWORD='$replication_password', SOURCE_SSL=1, SOURCE_AUTO_POSITION=1;
+SET GLOBAL super_read_only=ON;
+START REPLICA;
+SQL
 INTEGRATION_REDIS_ADDR="$(compose port redis 6379)"
-export INTEGRATION_REDIS_ADDR
+: "${INTEGRATION_REDIS_ADDR:?未找到隔离 Redis 端口}"
+export INTEGRATION_REDIS_ADDR GOZEN_TEST_REDIS_ADDR="$INTEGRATION_REDIS_ADDR"
 export INTEGRATION_REDIS_PASSWORD="" INTEGRATION_REDIS_USERNAME=""
 collector_addr="$(compose port collector 4318)"
 export OTEL_EXPORTER_OTLP_TRACES_ENDPOINT="http://$collector_addr/v1/traces"
@@ -97,7 +126,7 @@ if echo "$tables" | grep -Fxq release_probe; then
   exit 1
 fi
 
-go test -race -tags=integration -count=1 -timeout 150s ./integration ./examples/hello/hellomysql
+go test -race -tags=integration -count=1 -timeout 150s -v ./integration ./examples/hello/hellomysql
 compose logs collector | grep -q 'gozen-otlp-check'
 cp go.mod go.sum "$work/"
 go build -o "$work/modelgen" ./tools/modelgen

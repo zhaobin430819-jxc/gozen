@@ -10,9 +10,11 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
-      - run: make lint test-race build
+      - name: 静态检查、竞态测试、双端 OpenAPI 契约与构建
+        run: make lint test-race build
       - run: docker compose -f deploy/docker/compose.yaml config --quiet
-      - run: make verify-release
+      - name: 隔离联调、主从故障与双进程缓存恢复
+        run: make verify-release
       - name: 验证故障退出时清理临时资源
         run: |
           status=0
