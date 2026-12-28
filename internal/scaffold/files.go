@@ -20,6 +20,7 @@ import (
 // 模板与项目骨架均按文件列出，避免无关文件随命令分发。
 //
 //go:embed templates/project/Makefile.tmpl templates/project/README.md.tmpl templates/project/config.yaml.tmpl
+//go:embed templates/project/worker.yaml.tmpl
 //go:embed templates/module/model.go.tmpl templates/module/module.go.tmpl templates/module/repository.go.tmpl
 //go:embed templates/module/service.go.tmpl templates/module/test.go.tmpl
 //go:embed templates/bff/dto.go.tmpl templates/bff/handler.go.tmpl templates/bff/service.go.tmpl

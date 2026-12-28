@@ -8,9 +8,10 @@
 
 ```sh
 make lint test-race test-standalone test-cli test-tools
-make build build-cli VERSION=v0.3.1
+make build build-cli VERSION=v0.4.0
 bin/gozen version
 bin/web_bff version
+bin/worker config validate --env dev
 WEB_BFF_MYSQL_ENABLED=false WEB_BFF_REDIS_ENABLED=false WEB_BFF_TELEMETRY_METRICS_ADDR=127.0.0.1:9180 bin/web_bff serve --env dev
 ```
 
@@ -21,6 +22,8 @@ curl -i http://127.0.0.1:8180/readyz
 curl -i http://127.0.0.1:8180/api/web/v1/hello
 curl -i http://127.0.0.1:9180/metrics
 ```
+
+[Worker 和 Cron](worker.md) 通过 `configs/worker` 与 `WORKER_` 环境变量独立配置。镜像内包含 `/app/bin/worker` 和生产配置。需要后台任务时分别运行 `worker serve --env prod` 和 `worker cron --env prod`，显式配置 Redis 地址、命名空间和计划。下文的 HTTP 停机预算、PID 管理和探针仅适用于 BFF。
 
 ## 配置约定
 
@@ -79,6 +82,6 @@ make migration-status
 ## 部署
 
 - Docker Compose 示例以非特权用户运行两个内置模板服务，关闭 MySQL 和 Redis。运行 `docker compose -f deploy/docker/compose.yaml up --build`，访问本机 8380 和 8381 端口。正式部署请按需覆盖依赖开关、地址和凭据。单独使用镜像时需提供可写的运行目录。
-- 两端的 prod.yaml 都通过 includes 引用 [runtime.prod.yaml](../configs/shared/runtime.prod.yaml)。[镜像构建清单](../.dockerignore)只放行两个生产入口和 `configs/shared/*.prod.yaml`。其他独立配置需显式加入清单或按引用路径只读挂载。不要将密钥放在镜像内。可用 `GOZEN_WEB_PORT`、`GOZEN_APP_PORT` 覆盖宿主机端口。
+- 两端的 prod.yaml 都通过 includes 引用 [runtime.prod.yaml](../configs/shared/runtime.prod.yaml)。[镜像构建清单](../.dockerignore)在配置目录下只放行 Web、App、Worker 的生产入口和 `configs/shared/*.prod.yaml`。其他独立配置需显式加入清单或按引用路径只读挂载。不要将密钥放在镜像内。可用 `GOZEN_WEB_PORT`、`GOZEN_APP_PORT` 覆盖宿主机端口。
 - systemd 使用 [模板单元](../deploy/systemd/gin-bff@.service)。将 bin 和 configs 放在 /opt/gin-bff，准备 gin-bff 账户。每个实例读取 /etc/gin-bff/web_bff.env 或 app_bff.env，限制文件访问权限。分别设置 WEB_BFF_RUNTIME_RUN_DIR=/run/gin-bff-web_bff 和 APP_BFF_RUNTIME_RUN_DIR=/run/gin-bff-app_bff，按配置注入依赖。安装模板后使用 gin-bff@web_bff.service 和 gin-bff@app_bff.service 管理实例。
-- GitHub Actions 在竞态测试中核对两端 OpenAPI 契约，执行 [CLI 空目录验收、热重载和四平台构建校验](cli.md)，调用 `make verify-release` 演练主从故障及双进程缓存恢复，另行注入一次启动后故障检查清理结果。使用 `make verify-release VERSION=v0.3.1 COMMIT="$(git rev-parse --short HEAD)"` 可在本地指定镜像版本和提交标识。
+- GitHub Actions 在竞态测试中核对两端 OpenAPI 契约，执行 [CLI 空目录验收、热重载和四平台构建校验](cli.md)，调用 `make verify-release` 验证独立任务进程、主从故障及双进程缓存恢复，另行注入一次启动后故障检查清理结果。使用 `make verify-release VERSION=v0.4.0 COMMIT="$(git rev-parse --short HEAD)"` 可在本地指定镜像版本和提交标识。

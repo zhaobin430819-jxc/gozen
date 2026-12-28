@@ -43,6 +43,8 @@ if [ "${1:-}" = --fail-after-start ]; then
   exit 42
 fi
 
+# Worker 共享构建镜像，独立校验配置，不在 BFF 进程中启动消费或定时任务。
+compose exec -T web_bff /app/bin/worker config validate --env prod
 probe() {
   code="$(curl --noproxy '*' -sS --max-time 3 -o /dev/null -w '%{http_code}' "http://$addr/$1")"
   echo "$service /$1 $code"
@@ -126,7 +128,7 @@ if echo "$tables" | grep -Fxq release_probe; then
   exit 1
 fi
 
-go test -race -tags=integration -count=1 -timeout 150s -v ./integration ./examples/hello/hellomysql
+go test -race -tags=integration -count=1 -timeout 150s -v ./integration ./cmd/worker ./internal/worker ./examples/hello/hellomysql
 compose logs collector | grep -q 'gozen-otlp-check'
 cp go.mod go.sum "$work/"
 go build -o "$work/modelgen" ./tools/modelgen

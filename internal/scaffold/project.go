@@ -2,6 +2,7 @@ package scaffold
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"fmt"
 	"io/fs"
 	"os"
@@ -92,6 +93,18 @@ func Init(dir, modulePath string) error {
 	}
 	for i, name := range []string{"web_bff", "app_bff"} {
 		if err := out.configs(name, 8180+i); err != nil {
+			return err
+		}
+	}
+	// 按模块路径隔离共享 Redis 上不同项目的示例队列。
+	namespace := fmt.Sprintf("jobs-%x", sha256.Sum256([]byte(modulePath)))[:21]
+	for _, env := range environments {
+		file := env.name
+		if file == "local" {
+			file = "local.example"
+		}
+		values := struct{ Namespace, Env string }{namespace + "-" + env.name, env.name}
+		if err := out.render("configs/worker/"+file+".yaml", "project/worker.yaml.tmpl", values); err != nil {
 			return err
 		}
 	}

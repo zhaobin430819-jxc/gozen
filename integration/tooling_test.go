@@ -239,7 +239,7 @@ func testDist(t *testing.T, cli, project string) {
 	platform := filepath.Join(output, runtime.GOOS+"-"+runtime.GOARCH)
 	toolCommand(t, project, true, "make", "-j2", "dist", "verify-dist", "GOZEN="+cli, "VERSION=v1.2.3", "COMMIT=abc123", "BUILT_AT=2026-01-02T03:04:05Z", "TARGETS="+target, "DIST_DIR="+output)
 	toolCommand(t, project, true, "make", "verify-dist", "GOZEN="+cli, "DIST_DIR="+output)
-	for _, name := range []string{"admin_bff", "web_bff", "app_bff"} {
+	for _, name := range []string{"admin_bff", "web_bff", "app_bff", "worker"} {
 		out := toolCommand(t, project, true, filepath.Join(platform, name), "version")
 		if !strings.HasPrefix(out, name+" v1.2.3 commit=abc123 built=2026-01-02T03:04:05Z ") {
 			t.Fatal(out)

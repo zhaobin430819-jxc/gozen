@@ -1,6 +1,6 @@
 # GoZen · Gin 双 BFF 框架
 
-[v0.3.1 更新记录](CHANGELOG.md) · [升级指南](UPGRADE.md) · [GoZen CLI](docs/cli.md)
+[v0.4.0 更新记录](CHANGELOG.md) · [升级指南](UPGRADE.md) · [GoZen CLI](docs/cli.md)
 
 Go module 为 `gozen.com/framework`。Web、App 分别编译成独立的 Unix 可执行文件，各自管理配置、连接池、HTTP 服务、PID 和日志。两个进程各自注册健康探针和 Hello 接口，通过进程内调用复用同一套问候服务。
 
@@ -11,6 +11,7 @@ Go module 为 `gozen.com/framework`。Web、App 分别编译成独立的 Unix �
 | 任务 | 文档 |
 | --- | --- |
 | 从空目录创建独立项目、业务模块和新 BFF | [GoZen CLI](docs/cli.md) |
+| 投递、消费、定时执行与取消后台任务 | [Worker 与 Cron](docs/worker.md) |
 | 启动双端、理解架构、按示例新增接口或业务模块 | [开发手册](docs/development.md) |
 | 统一目录、接口、配置、组件与测试约定 | [开发规范与评审清单](docs/standards.md) |
 | 核对 v0.2.0 的实现范围、验证缺口和处理优先级 | [待完善清单](docs/backlog.md) |
@@ -19,10 +20,10 @@ Go module 为 `gozen.com/framework`。Web、App 分别编译成独立的 Unix �
 
 ## 生成独立项目
 
-在框架仓库根目录构建 CLI，使用空的同级目录创建业务项目。新项目默认关闭 MySQL 和 Redis。
+在框架仓库根目录构建 CLI，使用空的同级目录创建业务项目。新项目的 BFF 默认关闭 MySQL 和 Redis。
 
 ```sh
-make build-cli VERSION=v0.3.1
+make build-cli VERSION=v0.4.0
 gozen="$PWD/bin/gozen"
 "$gozen" init example.com/shop --dir ../shop
 cd ../shop
@@ -40,10 +41,23 @@ bin/admin_bff serve --env dev
 
 ```sh
 WEB_BFF_MYSQL_ENABLED=false WEB_BFF_REDIS_ENABLED=false make dev
-make -j2 dist verify-dist VERSION=v0.3.1
+make -j2 dist verify-dist VERSION=v0.4.0
 ```
 
-默认在新目录 `bin/dist/v0.3.1` 生成 Linux、macOS 各自的 amd64、arm64 产物和 SHA256SUMS。再次构建请指定新的 `DIST_DIR`。详见[热重载](docs/cli.md#开发热重载)与[构建参数](docs/cli.md#跨平台构建与校验)。
+默认在新目录 `bin/dist/v0.4.0` 生成 Linux、macOS 各自的 amd64、arm64 产物和 SHA256SUMS。再次构建请指定新的 `DIST_DIR`。详见[热重载](docs/cli.md#开发热重载)与[构建参数](docs/cli.md#跨平台构建与校验)。
+
+## 后台任务与定时调度
+
+独立进程使用单节点 Redis 队列。以下示例需要本机开发 Redis，默认地址为 `127.0.0.1:6379`。无需启动 Web 或 App。
+
+```sh
+make build-worker
+bin/worker config validate --env dev
+bin/worker enqueue hello --id greeting-1 --payload '{"name":"Ada","lang":"en"}'
+bin/worker serve --env dev
+```
+
+另开终端用 `bin/worker status greeting-1` 查询任务，按需运行 `bin/worker cron --env dev` 每分钟投递一次。任务按 ID 去重，失败或租约过期后可能再次执行。处理外部副作用时需保证业务幂等。详见[队列配置、取消与停机排空](docs/worker.md)。
 
 ## Hello 全链路示例
 
@@ -231,7 +245,8 @@ framework-for-gin/
 │   ├── module/              # 业务模块
 │   ├── pkg/                 # 公共组件
 │   ├── scaffold/            # 项目、模块和 BFF 生成器及模板
-│   └── tooling/             # 开发热重载、跨平台构建与校验
+│   ├── tooling/             # 开发热重载、跨平台构建与校验
+│   └── worker/              # Redis 队列、消费者和定时调度
 ├── migrations/              # Goose 迁移
 └── Makefile
 ```
@@ -251,7 +266,7 @@ go test ./...
 go test -race ./...
 ```
 
-执行 `make test-race` 可检查两端 OpenAPI 契约和回环 HTTP 故障。`make test-cli` 在空目录生成并运行独立项目。`make test-tools` 验证热重载及产物校验。执行 `make verify-release` 可在隔离环境验证双端镜像、Goose 迁移与回退、MySQL 主从复制与回主、双进程 Redis 缓存恢复、示例仓储、OTLP 采集和模型生成。详见[扩展指南](docs/extensions.md#验证)。
+执行 `make test-race` 可检查两端 OpenAPI 契约和回环 HTTP 故障。`make test-cli` 在空目录生成并运行独立项目。`make test-tools` 验证热重载及产物校验。使用独立的无密码 Redis 执行 `GOZEN_TEST_REDIS_ADDR=127.0.0.1:6379 make test-worker` 验证后台任务。执行 `make verify-release` 可在隔离环境验证双端镜像、Worker 和 Cron、Goose 迁移与回退、MySQL 主从复制与回主、双进程 Redis 缓存恢复、示例仓储、OTLP 采集和模型生成。详见[扩展指南](docs/extensions.md#验证)。
 
 默认测试不依赖 MySQL 或 Redis。使用 `make test-standalone` 可运行无外部依赖的双进程测试。集成测试使用临时目录、随机回环端口和实际编译的两个二进制。选用隔离的 MySQL 8 测试库和 Redis，测试会调用探针和 Hello 接口，事务测试会创建连接级临时表，需要 CREATE TEMPORARY TABLES 权限。两个 BFF 无需创建示例表。也可直接注入独立的 INTEGRATION 环境变量。
 

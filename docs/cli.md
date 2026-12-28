@@ -7,7 +7,7 @@ v0.3.0 采用独立项目骨架。CLI 内嵌框架源码、测试和模板，生
 在框架仓库根目录执行以下命令。准备 Go 1.27.5、Make 和 Unix 运行环境。目标目录可不存在，已存在时必须为空。示例使用仓库的同级目录，避免将两个项目混在一起。
 
 ```sh
-make build-cli VERSION=v0.3.1
+make build-cli VERSION=v0.4.0
 gozen="$PWD/bin/gozen"
 "$gozen" version
 "$gozen" init example.com/shop --dir ../shop
@@ -57,19 +57,21 @@ WEB_BFF_MYSQL_ENABLED=false WEB_BFF_REDIS_ENABLED=false make dev BFF=web_bff
 在原框架仓库中执行以下命令。新项目可将新版 gozen 放入 PATH，或给 Make 传入 `GOZEN=/绝对路径/gozen`。已有 v0.3.0 项目可直接调用新版 CLI，无需重新生成源码。
 
 ```sh
-make -j2 dist verify-dist VERSION=v0.3.1
-bin/gozen verify bin/dist/v0.3.1
+make -j2 dist verify-dist VERSION=v0.4.0
+bin/gozen verify bin/dist/v0.4.0
 ```
 
-同时指定 `dist` 和 `verify-dist` 时，即使 Make 并行执行，校验也会等待构建成功。单独运行 `make verify-dist VERSION=v0.3.1` 只检查已有目录，使用自定义路径时传入相同的 `DIST_DIR`。
+同时指定 `dist` 和 `verify-dist` 时，即使 Make 并行执行，校验也会等待构建成功。单独运行 `make verify-dist VERSION=v0.4.0` 只检查已有目录，使用自定义路径时传入相同的 `DIST_DIR`。
 
-框架默认构建 Web、App 和 gozen 三个命令，生成项目只构建已有的 `cmd/*_bff`。每个命令各有四个目标。Linux 对应 `linux/amd64` 和 `linux/arm64`，macOS 对应 `darwin/amd64` 和 `darwin/arm64`。如需缩小范围，可在框架仓库中执行以下命令。
+框架默认构建 Web、App、worker 和 gozen 四个命令。生成项目构建已有的 `cmd/*_bff` 和 `cmd/worker`。旧项目缺少后者时仍可正常构建。每个命令各有四个目标。Linux 对应 `linux/amd64` 和 `linux/arm64`，macOS 对应 `darwin/amd64` 和 `darwin/arm64`。如需缩小范围，可在框架仓库中执行以下命令。
 
 ```sh
 bin/gozen build web app --targets linux/amd64,linux/arm64 --out bin/linux-only \
-  --version v0.3.1 --commit "$(git rev-parse --short HEAD)"
+  --version v0.4.0 --commit "$(git rev-parse --short HEAD)"
 bin/gozen verify bin/linux-only
 ```
+
+单独构建后台程序可使用 `gozen build worker --out bin/worker-only`。若项目同时包含 `cmd/worker` 和 `cmd/worker_bff`，请选择完整的 `worker_bff` 构建业务端。开发热重载仅用于 BFF。
 
 | 参数 | 行为 |
 | --- | --- |
@@ -87,7 +89,7 @@ bin/gozen verify bin/linux-only
 
 | 命令 | 生成结果与约束 |
 | --- | --- |
-| `gozen init example.com/shop` | 使用 Go 模块路径规则校验名称，支持 `example.com/shop/v2`。路径不能含独立的 `vendor` 段。生成 Web、App、Hello 示例、框架内部包、模型生成工具、测试、配置和 Makefile |
+| `gozen init example.com/shop` | 使用 Go 模块路径规则校验名称，支持 `example.com/shop/v2`。路径不能含独立的 `vendor` 段。生成 Web、App、Worker、Hello 示例、框架内部包、模型生成工具、测试、配置和 Makefile |
 | `gozen module order` | 生成 `internal/module/order` 下的模型、内存仓储、详情服务、构造函数和单测。名称使用小写字母和数字，以字母开头，并符合 Go 导入路径规则。关键字、保留目录名及 `aux`、`con`、`nul`、`com1` 等名称会被拒绝 |
 | `gozen bff admin --module order` | 接入上一步生成的模块，创建 `cmd/admin_bff`、应用工厂、端内 DTO、Handler、视图、路由、测试及配置。支持 `admin` 或 `admin_bff`，去掉后缀的名称须匹配 `^[a-z][a-z0-9]*$` |
 | `gozen bff ops --port 9182` | 省略模块时接入内置 Hello 的 GET 和表单接口。新端复用现有进程管理、健康探针、校验、响应和 OpenAPI 实现 |
@@ -96,7 +98,7 @@ bin/gozen verify bin/linux-only
 
 ## 配置与端口
 
-新项目的 MySQL、Redis 默认关闭，仅 dev 启用文档。原框架仓库的 Web、App 配置保持原值。每个新端有自己的环境变量前缀，例如 `ADMIN_BFF_SERVER_ADDR`，PID 和日志按端名、环境分别放在 run 目录。
+新项目的 BFF 默认关闭 MySQL 和 Redis，仅 dev 启用文档。独立的 [Worker 和 Cron](worker.md) 使用自己的配置及 Redis 连接，按需启动。原框架仓库的 Web、App 配置保持原值。每个新端有自己的环境变量前缀，例如 `ADMIN_BFF_SERVER_ADDR`，PID 和日志按端名、环境分别放在 run 目录。
 
 | 环境 | Web | App | 首个新增端 | 配置 |
 | --- | ---: | ---: | ---: | --- |
@@ -124,6 +126,6 @@ go test ./internal/generated/orders/...
 - 在框架仓库执行 `make test-cli`。测试会在临时源码副本加入忽略文件，检查二进制和生成结果是否干净，验证跨进程端口分配与模型参数，再检查独立项目的依赖、编译、四个进程、路由隔离和文档开关。
 - 在框架仓库执行 `make test-tools`，实测源码链接变化和配置失败后的恢复、HTTP 响应更新、进程组退出、宿主环境隔离、并行构建与产物篡改。执行 `make -j2 dist verify-dist` 可检查完整构建矩阵。
 - 分发 CLI 前从干净的源码检出构建。[骨架文件清单](../skeleton.go)和[模板清单](../internal/scaffold/files.go)逐项列出允许嵌入的文件。新增框架文件时同步审核清单。已列入的文件使用构建时的内容，避免在这些文件中写入私有配置。
-- 在生成的项目执行 `make build` 编译全部 `cmd/*_bff`，使用 `make test-race` 执行竞态检查。模型生成继续使用 `tools/modelgen`，按项目实际配置提供数据库和表名。
+- 在生成的项目执行 `make build` 编译全部 `cmd/*_bff` 和 `cmd/worker`，使用 `make test-race` 执行竞态检查。模型生成继续使用 `tools/modelgen`，按项目实际配置提供数据库和表名。
 - CLI 不复制本地配置、运行文件、部署清单或 CI 工作流。生产部署前按实际需求配置认证、监听地址、外部服务和密钥。服务模板默认没有业务认证。
 - 替换 CLI 仅影响后续生成。升级已有项目时，在另一个空目录用原模块路径生成基线并审阅差异，按需合并。回退前保留源码与二进制，详见[升级指南](../UPGRADE.md)。

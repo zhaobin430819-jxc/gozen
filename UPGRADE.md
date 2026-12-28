@@ -1,5 +1,16 @@
 # GoZen 升级指南
 
+## 从 v0.3.1 升级至 v0.4.0
+
+本期增加可独立部署的 [Worker、Cron 与 Redis 队列](docs/worker.md)，新增 Go 模块 `github.com/robfig/cron/v3 v3.0.1`。原有 Web、App 的 HTTP 契约、配置、环境变量、Provider 和数据库结构保持不变。仅运行 BFF 时无需配置队列。
+
+1. 保存 v0.3.1 的程序、配置和运行参数。在项目根目录执行 `make lint test-race test-standalone test-cli test-tools`，再用 `make build build-cli VERSION=v0.4.0 BIN_DIR=bin/v0.4.0` 构建。核对 Web、App、worker 和 gozen 四个程序的版本。原有部署脚本如果遍历所有二进制，请显式选择要启动的命令。
+2. `make build` 和新建项目包含 worker，`make build-worker` 可单独构建。旧项目可继续使用新版 CLI 构建已有命令。需要接入队列时，另用新 CLI 在空目录生成同模块路径的项目，对照合并 `cmd/worker`、`internal/worker`、`configs/worker`、依赖与构建脚本，保留已有业务修改。
+3. 按端替换 BFF，检查 `status`、`/healthz` 和 `/readyz`。镜像增加了 Worker 程序与生产配置，默认 Compose 启动行为不变。可用 `make verify-release VERSION=v0.4.0` 运行隔离联调。
+4. 按需启用后台任务。准备允许 Lua 且不淘汰任务键的单节点 Redis，按项目和环境设置独立的 `WORKER_NAMESPACE`，通过环境变量注入连接信息。先用 `bin/v0.4.0/worker config validate --env prod` 离线校验，再运行 `serve --env prod` 并验证业务任务。确认处理器幂等并配置计划后，单独启动 `cron --env prod`。生产计划默认留空，错过的触发时刻不会自动补投。
+
+**回退**　先停止 Cron 和其他投递方，核对积压与重试任务。按业务需要等待处理完成或取消，再对消费者发送 SIGTERM，预留排空时间。v0.3.1 无法消费队列，未处理的任务需保留 Redis 数据和相应版本的消费者。恢复旧版 BFF、CLI 和配置，复查进程与双探针。无需数据库迁移。
+
 ## 从 v0.3.0 升级至 v0.3.1
 
 本期增加本地开发与交付命令。原有 Web、App 的 HTTP 契约、配置、环境变量、Provider、数据库结构、Go 依赖和 `make build` 保持不变。支持 Linux、macOS 的 amd64 和 arm64。

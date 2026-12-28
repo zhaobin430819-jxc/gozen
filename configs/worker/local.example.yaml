@@ -1,0 +1,14 @@
+# 每个项目和环境应使用独立的队列命名空间。通过 WORKER_REDIS_PASSWORD 注入密码。
+namespace: gozen-local
+redis:
+  addr: "127.0.0.1:6379"
+  db: 0
+concurrency: 4
+maxAttempts: 3
+retryDelay: 1s
+pollInterval: 200ms
+taskTimeout: 30s
+lease: 15s
+retention: 24h
+drainTimeout: 30s
+schedules: []

@@ -5,10 +5,12 @@ COMMIT ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo unknown)
 BUILT_AT ?= $(shell date -u +%Y-%m-%dT%H:%M:%SZ)
 INFO := gozen.com/framework/internal/pkg/buildinfo
 FLAGS := -X $(INFO).Version=$(VERSION) -X $(INFO).Commit=$(COMMIT) -X $(INFO).BuiltAt=$(BUILT_AT)
-.PHONY: build build-web build-app build-cli fmt vet lint tidy test test-race test-standalone test-integration test-cli test-tools migrate migration-status
+.PHONY: build build-worker build-web build-app build-cli fmt vet lint tidy test test-race test-standalone test-integration test-cli test-tools test-worker migrate migration-status
 build:
 	mkdir -p "$(BIN_DIR)"
-	go build -trimpath -ldflags "$(FLAGS)" -o "$(BIN_DIR)/" ./cmd/*_bff
+	go build -trimpath -ldflags "$(FLAGS)" -o "$(BIN_DIR)/" ./cmd/*_bff ./cmd/worker
+build-worker:
+	go build -trimpath -ldflags "$(FLAGS)" -o "$(BIN_DIR)"/worker ./cmd/worker
 build-web:
 	go build -trimpath -ldflags "$(FLAGS)" -o "$(BIN_DIR)"/web_bff ./cmd/web_bff
 build-app:
@@ -34,6 +36,9 @@ test-cli:
 	go test -tags=scaffold -count=1 -timeout 6m -run '^TestGeneratedProject$$' ./integration
 test-tools:
 	go test -tags=tooling -count=1 -timeout 6m ./integration
+test-worker:
+	test -n "$(GOZEN_TEST_REDIS_ADDR)"
+	go test -race -tags=integration -count=1 -timeout 120s -run '^TestWorker' ./cmd/worker ./internal/worker ./integration
 test-integration:
 	go test -tags=integration -count=1 ./integration
 migrate:

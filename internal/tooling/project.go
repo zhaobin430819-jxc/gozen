@@ -27,7 +27,7 @@ func appName(name string) string {
 	return strings.TrimSuffix(name, "_bff") + "_bff"
 }
 
-func commandName(name string) bool { return name == "gozen" || bffname.Valid(name) }
+func commandName(name string) bool { return name == "gozen" || name == "worker" || bffname.Valid(name) }
 
 // 仅从项目中已存在的命令入口选择构建目标。生成项目通常没有 cmd/gozen。
 func project(dir string, requested []string) (string, []string, error) {
@@ -51,14 +51,14 @@ func project(dir string, requested []string) (string, []string, error) {
 		}
 	}
 	if len(commands) == 0 {
-		return "", nil, fmt.Errorf("cmd 下未找到 BFF 或 gozen 命令")
+		return "", nil, fmt.Errorf("cmd 下未找到 BFF、worker 或 gozen 命令")
 	}
 	if len(requested) == 0 {
 		return module, commands, nil
 	}
 	var selected []string
 	for _, name := range requested {
-		if name != "gozen" {
+		if name != "gozen" && (name != "worker" || !slices.Contains(commands, name)) {
 			name = appName(name)
 		}
 		if !slices.Contains(commands, name) || slices.Contains(selected, name) {

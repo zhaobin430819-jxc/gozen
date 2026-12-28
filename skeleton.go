@@ -10,6 +10,9 @@ import "embed"
 //go:embed cmd/app_bff/main.go
 //go:embed cmd/web_bff/command/root.go
 //go:embed cmd/web_bff/main.go
+//go:embed cmd/worker/main.go cmd/worker/tasks.go cmd/worker/main_test.go
+//go:embed internal/worker/config.go internal/worker/queue.go internal/worker/queue.lua
+//go:embed internal/worker/worker.go internal/worker/schedule.go internal/worker/worker_test.go
 //go:embed internal/app/app_bff.go internal/app/application.go internal/app/server.go internal/app/server_test.go
 //go:embed internal/app/web_bff.go
 //go:embed internal/bff/app_bff/dto/hello.go internal/bff/app_bff/dto/hello_messages.go

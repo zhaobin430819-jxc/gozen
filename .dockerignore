@@ -6,4 +6,5 @@
 !internal/
 !configs/web_bff/prod.yaml
 !configs/app_bff/prod.yaml
+!configs/worker/prod.yaml
 !configs/shared/*.prod.yaml

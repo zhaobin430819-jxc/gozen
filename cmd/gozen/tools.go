@@ -36,7 +36,7 @@ func devCommand(dir *string) *cobra.Command {
 func buildCommand(dir *string) *cobra.Command {
 	var opts tooling.BuildOptions
 	cmd := &cobra.Command{
-		Use: "build [命令...]", Short: "跨平台构建 BFF 和 CLI，生成 SHA256SUMS",
+		Use: "build [命令...]", Short: "跨平台构建 BFF、Worker 和 CLI，生成 SHA256SUMS",
 		Example: "  gozen build web app --targets linux/amd64,linux/arm64 --out bin/release", Args: cobra.ArbitraryArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)

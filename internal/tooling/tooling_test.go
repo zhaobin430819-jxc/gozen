@@ -78,11 +78,15 @@ func TestProjectSelection(t *testing.T) {
 		t.Fatal(err)
 	}
 	module, commands, err := project(dir, nil)
-	if err != nil || module != "example.com/demo/v2" || !slices.Equal(commands, []string{"app_bff", "web_bff"}) {
+	if err != nil || module != "example.com/demo/v2" || !slices.Equal(commands, []string{"app_bff", "web_bff", "worker"}) {
 		t.Fatalf("模块或命令不符: %s %v %v", module, commands, err)
 	}
 	_, commands, err = project(dir, []string{"web"})
 	if err != nil || !slices.Equal(commands, []string{"web_bff"}) {
+		t.Fatal(commands, err)
+	}
+	_, commands, err = project(dir, []string{"worker"})
+	if err != nil || !slices.Equal(commands, []string{"worker"}) {
 		t.Fatal(commands, err)
 	}
 	ctx, cancel := context.WithCancel(t.Context())

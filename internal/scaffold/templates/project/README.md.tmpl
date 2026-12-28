@@ -28,9 +28,21 @@ bin/admin_bff serve --env dev
 
 使用 `bin/web_bff config validate --env prod` 验证配置。后台运行可用 start、status、restart 和 stop，每次使用相同环境参数。
 
+## 后台队列与定时任务
+
+`make build` 同时编译 worker，也可单独使用 `make build-worker`。Web、App 不会自动启动后台任务。以下命令使用独立 Redis，默认地址为 127.0.0.1:6379。可以通过 `WORKER_REDIS_ADDR` 和 `WORKER_REDIS_PASSWORD` 配置连接。投递和消费进程应使用相同的配置和队列命名空间。
+
+```sh
+bin/worker config validate --env dev
+bin/worker enqueue hello --id demo-1 --payload '{"name":"Ada","lang":"en"}'
+bin/worker serve --env dev
+```
+
+在另一终端执行 `bin/worker status demo-1`。用 `bin/worker cancel demo-1` 请求取消未完成的任务。单独运行 `bin/worker cron --env dev` 会按照 configs/worker/dev.yaml 的 UTC 计划投递任务。按 Ctrl+C 停止，消费者会等待在途任务完成。处理器在 cmd/worker/tasks.go 注册，必须响应上下文取消，并按任务 ID 保证业务操作幂等。已完成任务默认保留 24 小时。
+
 ## 开发热重载与跨平台构建
 
-将 v0.3.1 或更新版本的 gozen 放入 PATH，也可以通过 Make 变量 GOZEN 指定可执行文件路径。
+将 v0.4.0 或更新版本的 gozen 放入 PATH，也可以通过 Make 变量 GOZEN 指定可执行文件路径。
 
 ```sh
 make dev BFF=web_bff
@@ -42,4 +54,4 @@ make dev BFF=web_bff
 make -j2 dist verify-dist VERSION=v1.0.0
 ```
 
-默认构建每个 BFF 的 Linux 和 macOS 的 amd64、arm64 版本，写入新的 bin/dist/v1.0.0 目录和 SHA256SUMS。可指定 TARGETS=linux/amd64,linux/arm64 或用 DIST_DIR 选择新目录。已有目录不会被覆盖。分发时保留可执行权限。也可单独执行 `gozen verify bin/dist/v1.0.0`。
+默认构建各 BFF 及 Worker 在 Linux 和 macOS 上的 amd64、arm64 版本，写入新的 bin/dist/v1.0.0 目录和 SHA256SUMS。可指定 TARGETS=linux/amd64,linux/arm64 或用 DIST_DIR 选择新目录。已有目录不会被覆盖。分发时保留可执行权限。也可单独执行 `gozen verify bin/dist/v1.0.0`。

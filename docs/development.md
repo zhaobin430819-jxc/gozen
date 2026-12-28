@@ -104,6 +104,10 @@ h.Docs.Handle(api, "GET", "/hello/:lang", greeting.GreetByPath, openapi.Operatio
 
 强依赖应在监听前验证。当前路由工厂只返回 `*gin.Engine`，需要返回初始化错误的校验可放入 Provider 的 Start，或在应用工厂加载配置后检查。对 Header、参数和返回体的约束见[开发规范](standards.md)。
 
+## 接入后台任务
+
+以 [Hello 处理器](../cmd/worker/tasks.go) 为例，将共享模块服务注入处理器并按任务类型注册。消费端从任务参数构造模块 DTO，将任务上下文传给业务服务。投递端为同一次业务操作使用稳定 ID。调度器和消费者分别运行，生产计划默认留空。按 [Worker 指南](worker.md) 验证重复投递、取消、重试和停机行为。
+
 ## 配置和基础设施
 
 - **选择环境**　显式 `--config` 优先于对应的 CONFIG 环境变量。未指定文件时按 `--env`、对应 ENV 环境变量、local 选择文件。local 需从 [Web 模板](../configs/web_bff/local.example.yaml) 或 [App 模板](../configs/app_bff/local.example.yaml) 复制。`config validate` 不建立网络连接。

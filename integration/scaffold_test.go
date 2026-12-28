@@ -44,6 +44,11 @@ func TestGeneratedProject(t *testing.T) {
 	run(project, "go", "mod", "tidy", "-diff")
 	// 外层 Make 可能指定发布版本的 BIN_DIR，临时项目应始终使用自身的 bin 目录。
 	run(project, "make", "BIN_DIR=bin", "lint", "build", "test")
+	worker := exec.CommandContext(t.Context(), filepath.Join(project, "bin", "worker"), "config", "validate", "--env", "dev")
+	worker.Dir, worker.Env = project, []string{}
+	if out, err := worker.CombinedOutput(); err != nil {
+		t.Fatalf("生成项目的 Worker 配置校验失败: %v %s", err, out)
+	}
 
 	start := func(name, env string) string {
 		t.Helper()
