@@ -7,7 +7,7 @@ v0.3.0 采用独立项目骨架。CLI 内嵌框架源码、测试和模板，生
 在框架仓库根目录执行以下命令。准备 Go 1.27.5、Make 和 Unix 运行环境。目标目录可不存在，已存在时必须为空。示例使用仓库的同级目录，避免将两个项目混在一起。
 
 ```sh
-make build-cli VERSION=v1.0.0-rc.1
+make build-cli VERSION=v1.0.0
 gozen="$PWD/bin/gozen"
 "$gozen" version
 "$gozen" init example.com/shop --dir ../shop
@@ -57,17 +57,17 @@ WEB_BFF_MYSQL_ENABLED=false WEB_BFF_REDIS_ENABLED=false make dev BFF=web_bff
 在原框架仓库中执行以下命令。新项目可将新版 gozen 放入 PATH，或给 Make 传入 `GOZEN=/绝对路径/gozen`。已有 v0.3.0 项目可直接调用新版 CLI，无需重新生成源码。
 
 ```sh
-make -j2 dist verify-dist VERSION=v1.0.0-rc.1
-bin/gozen verify bin/dist/v1.0.0-rc.1
+make -j2 dist verify-dist VERSION=v1.0.0
+bin/gozen verify bin/dist/v1.0.0
 ```
 
-同时指定 `dist` 和 `verify-dist` 时，即使 Make 并行执行，校验也会等待构建成功。单独运行 `make verify-dist VERSION=v1.0.0-rc.1` 只检查已有目录，使用自定义路径时传入相同的 `DIST_DIR`。
+同时指定 `dist` 和 `verify-dist` 时，即使 Make 并行执行，校验也会等待构建成功。单独运行 `make verify-dist VERSION=v1.0.0` 只检查已有目录，使用自定义路径时传入相同的 `DIST_DIR`。
 
 框架默认构建 Web、App、worker 和 gozen 四个命令。生成项目构建已有的 `cmd/*_bff` 和 `cmd/worker`。旧项目缺少后者时仍可正常构建。每个命令各有四个目标。Linux 对应 `linux/amd64` 和 `linux/arm64`，macOS 对应 `darwin/amd64` 和 `darwin/arm64`。如需缩小范围，可在框架仓库中执行以下命令。
 
 ```sh
 bin/gozen build web app --targets linux/amd64,linux/arm64 --out bin/linux-only \
-  --version v1.0.0-rc.1 --commit "$(git rev-parse --short HEAD)"
+  --version v1.0.0 --commit "$(git rev-parse --short HEAD)"
 bin/gozen verify bin/linux-only
 ```
 

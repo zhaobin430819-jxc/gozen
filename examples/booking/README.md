@@ -3,7 +3,7 @@
 从 GoZen 仓库根目录执行下面的命令。目标目录必须为空或尚未创建。脚本使用 CLI 生成独立模块 `example.com/booking` 和第三端 `booking_bff`，仅向新端的业务组添加预约路由，并测试、编译、校验配置。生成后可移走原始仓库。
 
 ```sh
-make build-cli VERSION=v1.0.0-rc.1
+make build-cli VERSION=v1.0.0
 sh examples/booking/create.sh "$PWD/bin/gozen" ../booking-demo
 cd ../booking-demo
 bin/booking_bff serve --env dev

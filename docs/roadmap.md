@@ -2,7 +2,7 @@
 
 [开发手册](development.md) · [开发规范](standards.md) · [待完善清单与证据](backlog.md)
 
-**v1.0.0-rc.1 已实现 B12、B13 候选版范围。** 见[兼容性与发行约定](compatibility.md)、[预约示例](../examples/booking/README.md)、[性能基线](benchmarks.md)和[升级演练](../UPGRADE.md)。正式版仍须验证发布渠道的洁净安装、标签和产物一致性，未承诺发布日期。
+**v1.0.0 首个稳定版**　B12、B13 收尾覆盖[兼容与弃用规则](compatibility.md)、[完整归档及洁净安装验收](../integration/package.sh)和[双基线升级回退](../UPGRADE.md)。正式标签与工件仍须在合并后按发布流程核对。
 
 ## 已完成的演进
 

@@ -1,6 +1,6 @@
 # GoZen 1.0 兼容性与发行约定
 
-v1.0.0-rc.1 用于验证下述范围。正式版前如发生不兼容调整，会在下一候选版的更新记录和升级指南中说明。当前没有弃用项。
+v1.0.0 是首个稳定版本，沿用 RC1 的运行时行为和项目骨架。下述兼容约定从本版起生效，当前没有弃用项。
 
 ## 安装和交付
 
@@ -16,9 +16,33 @@ bin/gozen init example.com/shop --dir ../shop
 
 目标平台为 Linux、macOS 的 amd64 和 arm64。源码构建及生成项目要求 Go 1.27.5、Make、Unix shell 和可用的模块依赖，竞态测试需要 CGO 和 C 工具链。Windows、其他架构及第三方 CGO 扩展不在本次验证范围。框架的四平台分发构建关闭 CGO。Docker Compose 用于隔离联调。
 
-CI 对标签构建使用标签名，对分支构建使用 dev，并统一传入提交 SHA。升级演练、运行器本机平台的分发程序及 Docker 联调均核对版本和提交。旧版基线始终从 v0.4.2 标签单独构建。
+CI 对版本标签使用标签名，对 release/v 开头的发布分支及其 PR 使用分支中的版本号，其他分支使用 dev。所有构建传入实际检出的提交 SHA。升级演练、运行器本机平台的分发程序及 Docker 联调均核对版本和提交。升级基线从 v0.4.2 和 v1.0.0-rc.1 标签分别构建。
 
-标签工作流全部检查通过后，计划在对应 Actions 运行中提供 `gozen-<标签>` 工件。下载解包后得到基准记录和 `gozen.tar.gz`。Actions 工件有保留期限，长期可从标签源码构建。解压到空目录，先核对来源和对应的提交，再用已信任的 CLI 执行 `gozen verify <版本目录>`，检查 SHA256SUMS 和文件集合，最后执行本机平台的四个程序的 `version`。校验和用于发现内容变化，不能替代来源认证。配置文件由部署方提供。
+标签工作流全部检查通过后，在对应 Actions 运行中提供 `gozen-<标签>` 工件。下载解包后得到基准记录和 `gozen.tar.gz`。Actions 工件有保留期限，长期可从标签源码构建。解压到空目录，先核对来源和对应的提交，再用已信任的 CLI 执行 `gozen verify <版本目录>`，检查 SHA256SUMS 和文件集合，最后执行本机平台的四个程序的 `version`。校验和用于发现内容变化，不能替代来源认证。配置文件由部署方提供。
+
+## 发布包验收
+
+在干净的版本标签检出目录中执行以下命令。使用独立输出目录，保留已有的构建结果。
+
+```sh
+version=$(git describe --tags --exact-match HEAD)
+commit=$(git rev-parse HEAD)
+make package VERSION="$version" COMMIT="$commit" BIN_DIR="bin/check-$version"
+```
+
+[打包脚本](../integration/package.sh)在空目录解压，校验 16 个程序及 SHA256SUMS，核对本机平台的四个程序的版本和提交，再用包内 CLI 生成独立预约项目，构建并通过真实 HTTP 测试后才输出归档。需要允许本地回环监听。其他架构在此步骤仅检查静态构建信息及校验和。
+
+PR 合并后应在合并提交上创建附注标签。下载对应标签的 Actions 工件时，先核对 ZIP 摘要及运行提交。解包后在同一标签的源码根目录执行以下命令，参数指向已解开的版本目录。各支持平台应分别复验。
+
+```sh
+export VERSION=$(git describe --tags --exact-match HEAD)
+export COMMIT=$(git rev-parse HEAD)
+. ./integration/version.sh
+root="/path/to/unpacked/$VERSION"
+bin/gozen verify "$root" &&
+  check_distribution "$root/$(go env GOHOSTOS)-$(go env GOHOSTARCH)" &&
+  sh examples/booking/create.sh "$root/$(go env GOHOSTOS)-$(go env GOHOSTARCH)/gozen"
+```
 
 ## 支持边界
 

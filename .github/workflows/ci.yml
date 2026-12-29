@@ -17,28 +17,28 @@ jobs:
         shell: bash
         run: |
           version=dev
+          branch="${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}"
           if [ "$GITHUB_REF_TYPE" = tag ]; then
-            [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$ ]] || exit 1
             version="$GITHUB_REF_NAME"
+          elif [[ "$branch" == release/v* ]]; then
+            version="${branch#release/}"
           fi
+          [[ "$version" = dev || "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$ ]] || exit 1
           printf 'VERSION=%s\nCOMMIT=%s\n' "$version" "$GITHUB_SHA" >> "$GITHUB_ENV"
       - name: 静态检查、竞态测试、双端 OpenAPI 契约与构建
         run: make lint test-race build
       - name: 独立命令、空目录项目生成和第三端启动
         run: make build-cli test-cli
-      - name: 独立预约项目与双端升级回退
-        run: make test-example test-upgrade
+      - name: 从 v0.4.2 和 RC1 升级并回退
+        run: make test-upgrade
       - name: 记录双端性能基线
         shell: bash
         run: make bench | tee benchmark.txt
-      - name: 热重载、跨平台构建与校验
+      - name: 热重载、四平台打包、解包校验及独立预约服务验收
         run: |
-          make test-tools
-          make -j2 dist verify-dist
-          . ./integration/version.sh
-          check_distribution "bin/dist/$VERSION/$(go env GOOS)-$(go env GOARCH)"
+          make test-tools package
           if [ "$GITHUB_REF_TYPE" = tag ]; then
-            tar -C bin/dist -czf "$GITHUB_WORKSPACE/gozen.tar.gz" "$VERSION"
+            mv "bin/gozen-$VERSION.tar.gz" gozen.tar.gz
           fi
       - run: docker compose -f deploy/docker/compose.yaml config --quiet
       - name: 隔离联调、Worker 与 Cron、主从故障及缓存恢复

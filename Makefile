@@ -54,8 +54,8 @@ gen-model:
 	go run ./tools/modelgen -database "$(DATABASE)" -app "$(BFF)" -env "$(CONFIG_ENV)" -tables "$(TABLES)" -config "$(CONFIG_FILE)"
 
 .PHONY: verify-release
-verify-release test-upgrade: export VERSION := $(VERSION)
-verify-release test-upgrade: export COMMIT := $(COMMIT)
+verify-release test-upgrade package: export VERSION := $(VERSION)
+verify-release test-upgrade package: export COMMIT := $(COMMIT)
 verify-release:
 	sh integration/verify.sh
 
@@ -78,3 +78,8 @@ test-example: build-cli
 	sh examples/booking/create.sh "$(abspath $(BIN_DIR))/gozen"
 test-upgrade:
 	sh integration/upgrade.sh
+
+# 正式归档固定以版本号作为顶层目录，避免混用其他版本的校验清单。
+.PHONY: package
+package: dist
+	sh integration/package.sh "$(abspath $(BIN_DIR))/gozen" "$(abspath $(DIST_DIR))" "$(abspath $(BIN_DIR))/gozen-$(VERSION).tar.gz"
