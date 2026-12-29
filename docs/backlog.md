@@ -67,8 +67,8 @@
 | B09 | P2 | v0.4.0 完成[独立 Worker、Cron 和 Redis 队列](worker.md)。见[队列回归](../internal/worker/queue_integration_test.go)、[进程联调](../integration/worker_test.go)和[本地验收](../CHANGELOG.md#v040-本地验收)。任务按 ID 去重，外部副作用由业务保证幂等 |
 | B10 | P2 | v0.4.1 完成[可选会话、限流、幂等与文件存储](api.md)。见[业务组回归](../internal/bff/api_test.go)、[Redis 联调](../integration/api_test.go)、[文件存储](../internal/infra/storage/local_test.go)和[本地验收](../CHANGELOG.md#v041-本地验收)。身份、权限与业务唯一性由业务决定，文件使用本地目录 |
 | B11 | P2 | v0.4.2 完成[运行时配置更新](reload.md)。见[白名单与恢复测试](../internal/app/reload_test.go)和[双端进程测试](../integration/lifecycle_test.go)。多实例独立轮询 |
-| B12 | P1 | v0.3.0 采用独立项目骨架，[代码仓库](https://github.com/zhaobin430819-jxc/gozen)提供源码。CLI 从检出目录构建，生成结果不依赖框架模块托管。后续明确长期发行渠道、兼容范围和升级承诺，跨模块 SDK 尚未开放 |
-| B13 | P2 | 补完整业务样例、基准数据、持续回归、发布产物及升级演练。已有 Hello 主要演示请求链和仓储解耦 |
+| B12 | P1 | v1.0.0-rc.1 明确[源码发行、支持平台、兼容范围和弃用规则](compatibility.md)。继续使用独立 CLI 和项目骨架。正式版需验证标签工件和洁净安装 |
+| B13 | P2 | v1.0.0-rc.1 增加[预约样例](../examples/booking/README.md)、[基准测量](benchmarks.md)、[双端升级回退](../integration/upgrade_test.go)和[持续检查](../.github/workflows/ci.yml)。实际标签工件下载及复验留待发布 |
 | B14 | P3 | PostgreSQL、SQLite、服务发现、RPC、分布式组件管理和其他消息中间件按实际使用场景评估。暂无确定版本 |
 
 更新清单时保留编号。完成一项需要记录对应版本、测试位置、验证环境和仍适用的限制，再同步[版本路线图](roadmap.md)。

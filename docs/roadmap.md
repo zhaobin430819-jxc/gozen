@@ -2,7 +2,7 @@
 
 [开发手册](development.md) · [开发规范](standards.md) · [待完善清单与证据](backlog.md)
 
-**v0.4.2 已实现 [B11 运行时配置更新](reload.md)。** 仅允许动态调整各端日志级别，见[本地验收](../CHANGELOG.md#v042-本地验收)。v0.2.1 至 v0.4.1 已完成 B01–B10 和 B12 的交付形态决策。后续安排未承诺发布日期。
+**v1.0.0-rc.1 已实现 B12、B13 候选版范围。** 见[兼容性与发行约定](compatibility.md)、[预约示例](../examples/booking/README.md)、[性能基线](benchmarks.md)和[升级演练](../UPGRADE.md)。正式版仍须验证发布渠道的洁净安装、标签和产物一致性，未承诺发布日期。
 
 ## 已完成的演进
 

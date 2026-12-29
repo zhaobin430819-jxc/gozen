@@ -1,10 +1,14 @@
 # GoZen · Gin 双 BFF 框架
 
-[v0.4.2 更新记录](CHANGELOG.md) · [升级指南](UPGRADE.md) · [GoZen CLI](docs/cli.md) · [运行时配置更新](docs/reload.md)
+[v1.0.0-rc.1 更新记录](CHANGELOG.md) · [升级指南](UPGRADE.md) · [GoZen CLI](docs/cli.md) · [运行时配置更新](docs/reload.md)
 
 Go module 为 `gozen.com/framework`。Web、App 分别编译成独立的 Unix 可执行文件，各自管理配置、连接池、HTTP 服务、PID 和日志。两个进程各自注册健康探针和 Hello 接口，通过进程内调用复用同一套问候服务。
 
 [GoZen 扩展指南](docs/extensions.md) 包含多文件配置、命名数据源、缓存、生命周期、HTTP 客户端、OpenAPI、代码生成和追踪示例。使用 dev 配置启动后，可访问 [Web 接口文档](http://127.0.0.1:8180/docs) 或 [App 接口文档](http://127.0.0.1:8181/docs)。
+
+**v1.0.0-rc.1 兼容性候选版**　[支持范围及弃用规则](docs/compatibility.md) · [独立预约示例](examples/booking/README.md) · [性能基线](docs/benchmarks.md)
+
+在仓库根目录执行 `make test-example` 验证独立预约项目，执行 `make bench` 测量双端请求。包含 v0.4.2 标签的检出目录可执行 `make test-upgrade` 演练升级与回退。
 
 ## 开发文档导航
 
@@ -24,7 +28,7 @@ Go module 为 `gozen.com/framework`。Web、App 分别编译成独立的 Unix �
 在框架仓库根目录构建 CLI，使用空的同级目录创建业务项目。新项目的 BFF 默认关闭 MySQL 和 Redis。
 
 ```sh
-make build-cli VERSION=v0.4.2
+make build-cli VERSION=v1.0.0-rc.1
 gozen="$PWD/bin/gozen"
 "$gozen" init example.com/shop --dir ../shop
 cd ../shop
@@ -42,10 +46,10 @@ bin/admin_bff serve --env dev
 
 ```sh
 WEB_BFF_MYSQL_ENABLED=false WEB_BFF_REDIS_ENABLED=false make dev
-make -j2 dist verify-dist VERSION=v0.4.2
+make -j2 dist verify-dist VERSION=v1.0.0-rc.1
 ```
 
-默认在新目录 `bin/dist/v0.4.2` 生成 Linux、macOS 各自的 amd64、arm64 产物和 SHA256SUMS。再次构建请指定新的 `DIST_DIR`。详见[热重载](docs/cli.md#开发热重载)与[构建参数](docs/cli.md#跨平台构建与校验)。
+默认在新目录 `bin/dist/v1.0.0-rc.1` 生成 Linux、macOS 各自的 amd64、arm64 产物和 SHA256SUMS。再次构建请指定新的 `DIST_DIR`。详见[热重载](docs/cli.md#开发热重载)与[构建参数](docs/cli.md#跨平台构建与校验)。
 
 ## 后台任务与定时调度
 

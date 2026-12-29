@@ -54,6 +54,8 @@ gen-model:
 	go run ./tools/modelgen -database "$(DATABASE)" -app "$(BFF)" -env "$(CONFIG_ENV)" -tables "$(TABLES)" -config "$(CONFIG_FILE)"
 
 .PHONY: verify-release
+verify-release test-upgrade: export VERSION := $(VERSION)
+verify-release test-upgrade: export COMMIT := $(COMMIT)
 verify-release:
 	sh integration/verify.sh
 
@@ -68,3 +70,11 @@ dist:
 # 组合执行时先完成构建，单独校验时保留已有产物。
 verify-dist: $(filter dist,$(MAKECMDGOALS))
 	"$(BIN_DIR)/gozen" verify "$(DIST_DIR)"
+
+.PHONY: bench test-example test-upgrade
+bench:
+	GIN_MODE=release go test -run '^$$' -bench '^BenchmarkHello$$' -benchmem -cpu=1 -count=3 ./internal/bff
+test-example: build-cli
+	sh examples/booking/create.sh "$(abspath $(BIN_DIR))/gozen"
+test-upgrade:
+	sh integration/upgrade.sh

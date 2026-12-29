@@ -7,17 +7,39 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # 升级演练需要从历史标签构建旧程序。
+          fetch-depth: 0
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
+      - name: 统一构建、升级和联调的版本标识
+        shell: bash
+        run: |
+          version=dev
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$ ]] || exit 1
+            version="$GITHUB_REF_NAME"
+          fi
+          printf 'VERSION=%s\nCOMMIT=%s\n' "$version" "$GITHUB_SHA" >> "$GITHUB_ENV"
       - name: 静态检查、竞态测试、双端 OpenAPI 契约与构建
         run: make lint test-race build
       - name: 独立命令、空目录项目生成和第三端启动
         run: make build-cli test-cli
+      - name: 独立预约项目与双端升级回退
+        run: make test-example test-upgrade
+      - name: 记录双端性能基线
+        shell: bash
+        run: make bench | tee benchmark.txt
       - name: 热重载、跨平台构建与校验
         run: |
           make test-tools
           make -j2 dist verify-dist
+          . ./integration/version.sh
+          check_distribution "bin/dist/$VERSION/$(go env GOOS)-$(go env GOARCH)"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            tar -C bin/dist -czf "$GITHUB_WORKSPACE/gozen.tar.gz" "$VERSION"
+          fi
       - run: docker compose -f deploy/docker/compose.yaml config --quiet
       - name: 隔离联调、Worker 与 Cron、主从故障及缓存恢复
         run: make verify-release
@@ -26,3 +48,12 @@ jobs:
           status=0
           sh integration/verify.sh --fail-after-start || status=$?
           test "$status" -eq 42
+      - name: 保存通过联调的标签构建及基准记录
+        if: github.ref_type == 'tag'
+        uses: actions/upload-artifact@v4
+        with:
+          name: gozen-${{ github.ref_name }}
+          path: |
+            gozen.tar.gz
+            benchmark.txt
+          if-no-files-found: error

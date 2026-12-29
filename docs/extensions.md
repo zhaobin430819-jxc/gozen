@@ -8,7 +8,7 @@
 WEB_BFF_MYSQL_ENABLED=false WEB_BFF_REDIS_ENABLED=false go run ./cmd/web_bff serve --env dev
 ```
 
-业务路由通过 [Document.Handle](../internal/pkg/openapi/document.go) 同时注册处理器与接口元数据。参考 [Web 路由](../internal/bff/web_bff/router/hello.go) 和 [App 路由](../internal/bff/app_bff/router/hello.go)。支持 Path、Query、JSON、Form、响应 DTO、分组及显式错误列表。按 uri、form、json 标签取字段名，读取 example、required、min、max、oneof。自定义规则及错误描述需要手动补充。直接调用 Gin 注册的路由不进入文档。文档路由在业务中间件之外，生产环境默认关闭。
+业务路由通过 [Document.Handle](../internal/pkg/openapi/document.go) 同时注册处理器与接口元数据。参考 [Web 路由](../internal/bff/web_bff/router/hello.go) 和 [App 路由](../internal/bff/app_bff/router/hello.go)。支持 Path、Query、JSON、Form、响应 DTO、分组及显式错误列表。按 uri、form、json 标签取字段名，读取 example、required、min、max、oneof。整数、浮点数和布尔字段的 example 输出为对应 JSON 类型，无法解析或越界的数值示例会被省略。业务错误与中间件共用 HTTP 状态时，文档合并两者的说明。自定义规则及错误描述需要手动补充。直接调用 Gin 注册的路由不进入文档。文档路由在业务中间件之外，生产环境默认关闭。
 
 ## 自定义文件与配置优先级
 

@@ -1,5 +1,23 @@
 # GoZen 更新记录
 
+## v1.0.0-rc.1
+
+- B12　明确[兼容范围、平台与弃用规则](docs/compatibility.md)。继续通过仓库标签提供源码，CLI 内嵌独立项目骨架。本期没有新增弃用项，不涉及业务数据迁移。见[升级与回退](UPGRADE.md)。
+- B13　新增[座位预约示例](examples/booking/README.md)、[双端基准](docs/benchmarks.md)和[升级演练](integration/upgrade.sh)。CI 增加示例、基准和旧版本回归，版本标签工作流在验收通过后归档跨平台程序、校验清单及基准记录。
+- 审查修复　统一分发、升级和容器联调的版本及提交校验。OpenAPI 对数值、布尔示例保留 JSON 类型，合并同一 HTTP 状态下的业务和中间件错误。独立预约示例通过真实服务验证文档和接口。
+
+### v1.0.0-rc.1 本地验收
+
+基于 v0.4.2 提交 `628b327` 的工作区，构建标识 `v1.0.0-rc.1 / 628b327-dirty`。环境为 macOS arm64、Apple M5、Go 1.27.5 和 Docker Compose。未打标签，未验证远端 CI 和工件下载，未部署。
+
+| 范围 | 结果与边界 |
+| --- | --- |
+| 框架及工具 | `make lint test-race test-standalone test-cli test-tools`、`go mod tidy -diff` 通过。双端基准各运行三次 |
+| 业务示例 | `make test-example` 通过。自动启动生成的 booking_bff，验证 OpenAPI 数字示例、创建、查询、幂等重复 40900、座位冲突 40901、取消及重新预约。仅使用单进程内存 |
+| 升级与回退 | `make test-upgrade` 通过。旧骨架新增 admin_bff 后测试、构建和配置校验成功。关闭外部依赖，使用旧生产配置完成 Web、App 的 v0.4.2 → RC1 → v0.4.2，验证状态、探针、Hello 和停止 |
+| 构建矩阵 | 修复后的 `bin/rc1-accepted/dist/v1.0.0-rc.1` 共 16 个程序，压缩后解包复验通过。Linux 容器及 macOS 上运行版本和三份生产配置离线校验，使用测试凭据，amd64 通过兼容环境运行 |
+| 隔离联调 | 部署 Compose 配置校验、`make verify-release` 通过，覆盖迁移回退、主从故障、Redis、任务、采集及模型生成。独立故障注入返回预期退出码 42，临时资源清理检查通过 |
+
 ## v0.4.2
 
 - 完成 B11 [运行时配置更新](docs/reload.md)。Web、App 和新生成的 BFF 独立轮询，默认关闭。仅允许更新 `log.level`，其他有效字段同时变化时整批拒绝。

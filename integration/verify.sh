@@ -1,6 +1,7 @@
 #!/bin/sh
 # 仅在临时容器、临时生成目录中进行发布前联调。
 set -eu
+. ./integration/version.sh
 GOZEN_TEST_PASSWORD="$(openssl rand -hex 20)"
 GOZEN_ADMIN_PASSWORD="$(openssl rand -hex 20)"
 export GOZEN_ADMIN_PASSWORD
@@ -42,6 +43,13 @@ if [ "${1:-}" = --fail-after-start ]; then
   echo "模拟联调失败，检查 $project 清理结果" >&2
   exit 42
 fi
+
+for program in web_bff app_bff worker; do
+  service=$program
+  if [ "$program" = worker ]; then service=web_bff; fi
+  actual=$(compose exec -T "$service" "/app/bin/$program" version)
+  check_build "$actual" "$program"
+done
 
 # Worker 共享构建镜像，独立校验配置，不在 BFF 进程中启动消费或定时任务。
 compose exec -T web_bff /app/bin/worker config validate --env prod

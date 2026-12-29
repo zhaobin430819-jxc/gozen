@@ -1,5 +1,14 @@
 # GoZen 升级指南
 
+## 从 v0.4.2 升级至 v1.0.0-rc.1
+
+本次保留双端 HTTP、配置、Worker、数据库结构和项目骨架。没有弃用项或新增数据迁移。预约端只在单独的[示例项目](examples/booking/README.md)中创建。参阅[兼容性约定](docs/compatibility.md)。
+
+1. 保留 v0.4.2 的二进制、配置、环境变量和启动参数。在包含旧标签的仓库根目录运行 `make test-upgrade VERSION=v1.0.0-rc.1 COMMIT="$(git rev-parse HEAD)"`。浅克隆缺少旧标签时先执行 `git fetch origin tag v0.4.2`。脚本从旧标签和当前目录分别构建程序，在临时目录验证旧骨架新增第三端、Web 和 App 逐端升降级。演练使用旧版生产 YAML，覆盖回环端口、运行路径并关闭外部依赖。
+2. 执行 `make build build-cli VERSION=v1.0.0-rc.1 BIN_DIR=bin/v1.0.0-rc.1`。逐个运行新版程序的 `version` 和服务的 `config validate --env prod`。校验需注入实际部署使用的环境变量。已有独立项目可直接试用新版 CLI，新生成文件先在干净分支审阅。无需重新初始化已有目录。
+3. 先替换单个 Web 副本，检查 status、双探针、Hello、访问日志和外部资源。再分批替换 App。Worker 如需替换应先暂停定时投递，等待在途任务结束后替换消费者，验证任务成功再恢复调度。
+4. 出现异常时停止新进程，恢复旧配置、启动参数与旧程序，再核对相同探针和业务请求。停止后 status 输出 `stopped pid=0` 且返回非零。旧骨架新增的端和模块按业务项目的版本控制回退。演练未覆盖真实生产队列混跑和线上流量切换。
+
 ## 从 v0.4.1 升级至 v0.4.2
 
 1. 确认配置和 includes 使用普通文件。共享加载器也会拒绝自定义配置中的管道和设备文件。BFF 配置显式声明的 `log.level` 必须为字符串，要使用默认值时删除该键。备份程序和配置。执行 `make build build-cli VERSION=v0.4.2 BIN_DIR=bin/v0.4.2`。原配置默认不监听，HTTP 契约和数据库结构不变。独立项目对照新版骨架合并 internal/app、internal/config/log.go 和 internal/infra/logger 的修改与测试。

@@ -106,7 +106,15 @@ func (d *Document) Handle(api *gin.RouterGroup, method, route string, h gin.Hand
 
 func (d *Document) apiParameters(method string, params []object, responses object) []object {
 	addError := func(status, description string) {
-		if _, ok := responses[status]; !ok {
+		// 同一 HTTP 状态可以同时表示业务冲突和中间件拒绝。
+		if existing, ok := responses[status].(object); ok {
+			previous := existing["description"].(string)
+			if previous == "" {
+				existing["description"] = description
+			} else if !slices.Contains(strings.Split(previous, "；"), description) {
+				existing["description"] = previous + "；" + description
+			}
+		} else {
 			responses[status] = response(description, object{"nullable": true, "type": "object"})
 		}
 	}
