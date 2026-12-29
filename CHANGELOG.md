@@ -1,5 +1,19 @@
 # GoZen 更新记录
 
+## v0.4.2
+
+- 完成 B11 [运行时配置更新](docs/reload.md)。Web、App 和新生成的 BFF 独立轮询，默认关闭。仅允许更新 `log.level`，其他有效字段同时变化时整批拒绝。
+- 配置读取或校验失败保留最后生效值，修复后自动恢复。变更记录独立于业务阈值，同类连续失败只记录一次。配置和 includes 只接受普通文件，BFF 显式声明的日志级别必须是字符串。读取超时后丢弃迟到结果，停机无需等待阻塞的读取。见[升级与回退](UPGRADE.md)。
+
+### v0.4.2 本地验收
+
+基于 v0.4.1 提交 `902bebe` 的工作区，macOS arm64、Go 1.27.5。已完成本地 Docker 隔离联调，未执行远端 CI、打标签或部署。
+
+- `make lint test-race test-standalone test-cli test-tools` 通过。[真实进程测试](integration/lifecycle_test.go)验证 Web 调高阈值、拒绝错误配置、恢复 INFO 期间 PID 不变，App 访问日志正常。[竞态测试](internal/app/reload_test.go)覆盖 includes、混合变更拒绝、非法类型、命名管道、读取超时、阻塞时停机和重复错误抑制。访问日志按请求 ID 等待并核对。
+- `go mod tidy -diff` 和部署 Compose 配置检查通过。`make verify-release` 覆盖迁移回退、主从故障、Redis 多进程、Worker、追踪与代码生成。独立故障注入按预期返回 42，临时资源清理检查通过。
+- `bin/dist/v0.4.2` 下 Linux 和 macOS 的 amd64、arm64 共 16 个产物通过 `verify-dist`。两种 macOS 架构均在本机运行版本及配置检查，amd64 使用兼容环境。
+- 修复前的试构建保留在 `bin/v0.4.2`。修复后的 `bin/v0.4.2-accepted` 下四个程序的版本均为 `v0.4.2 / 902bebe-dirty`。三份生产配置离线校验通过，双端使用测试 DSN 和 Redis 密码，未连接生产服务。
+
 ## v0.4.1
 
 - B10　增加[可选业务能力](docs/api.md)。会话由业务验证身份后签发，支持更换凭据、注销和要求登录。固定窗口限流按客户端 IP、方法和路由模板计数，超额时返回 429 和 `Retry-After`。

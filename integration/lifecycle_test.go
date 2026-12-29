@@ -80,7 +80,7 @@ func (b *instance) run(action, file string, success bool) string {
 	return string(out)
 }
 
-func (b *instance) probe(path string, status int) {
+func (b *instance) probe(path string, status int) string {
 	b.t.Helper()
 	client := http.Client{Timeout: 3 * time.Second}
 	resp, err := client.Get("http://" + b.addr + path)
@@ -93,6 +93,7 @@ func (b *instance) probe(path string, status int) {
 		b.t.Fatal(resp.StatusCode, string(data))
 	}
 	b.t.Log(path, resp.StatusCode, string(data))
+	return resp.Header.Get("X-Request-ID")
 }
 
 func (b *instance) hello(method, path, body, expected string) {
@@ -178,6 +179,63 @@ func TestLifecycle(t *testing.T) {
 	app.run("status", app.file, false)
 }
 
+// checkLogReload 验证同一进程内已有的访问日志器能切换级别。
+func checkLogReload(t *testing.T, web, app *instance) {
+	t.Helper()
+	before := web.run("status", web.file, true)
+	original, err := os.ReadFile(web.file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	readLog := func(b *instance) string {
+		data, err := os.ReadFile(b.log)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(data)
+	}
+	waitFor := func(b *instance, event string) {
+		t.Helper()
+		deadline := time.Now().Add(5 * time.Second)
+		for !strings.Contains(readLog(b), event) {
+			if time.Now().After(deadline) {
+				t.Fatalf("%s 未收到 %s", b.exe, event)
+			}
+			time.Sleep(50 * time.Millisecond)
+		}
+	}
+	access := func(b *instance) string {
+		id := b.probe("/readyz", 200)
+		if id == "" {
+			t.Fatal("探针未返回请求标识")
+		}
+		return " request_id=" + id + " method=GET path=/readyz "
+	}
+	update := func(extra, event string) {
+		tmp := web.file + ".tmp"
+		if err := os.WriteFile(tmp, append(original, extra...), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Rename(tmp, web.file); err != nil {
+			t.Fatal(err)
+		}
+		waitFor(web, event)
+	}
+	update("log: {level: error}\n", "to=ERROR")
+	update("log: {level: {}}\n", "invalid_configuration")
+	suppressed := access(web)
+	waitFor(app, access(app))
+	update("", "to=INFO")
+	waitFor(web, access(web))
+	// 后续请求已落盘，再回查被过滤请求，避免把写入延迟当作过滤成功。
+	if strings.Contains(readLog(web), suppressed) {
+		t.Fatal("错误配置后 Web 访问日志未被过滤")
+	}
+	if web.run("status", web.file, true) != before {
+		t.Fatal("日志恢复或进程标识异常")
+	}
+}
+
 // TestStandalone 在不提供外部依赖的情况下运行两个真实进程。
 func TestStandalone(t *testing.T) {
 	dir := t.TempDir()
@@ -187,7 +245,7 @@ func TestStandalone(t *testing.T) {
 		prefix := strings.ToUpper(filepath.Base(b.exe))
 		b.env = []string{"GIN_MODE=release", prefix + "_MYSQL_ENABLED=false", prefix + "_REDIS_ENABLED=false"}
 		if b == web {
-			b.env = append(b.env, prefix+"_TELEMETRY_METRICS_ADDR="+metrics, prefix+"_DOCS_ENABLED=true")
+			b.env = append(b.env, prefix+"_TELEMETRY_METRICS_ADDR="+metrics, prefix+"_DOCS_ENABLED=true", prefix+"_LOG_RELOAD_INTERVAL=1s")
 		}
 		b.run("start", b.file, true)
 		b.probe("/readyz", 200)
@@ -217,6 +275,7 @@ func TestStandalone(t *testing.T) {
 	if err != nil || resp.StatusCode != 200 || !strings.Contains(string(data), `http_requests_total{method="GET",route="/api/web/v1/hello",status="200"} 1`) {
 		t.Fatal("指标不可用", err)
 	}
+	checkLogReload(t, web, app)
 	// 只在 Web 启用业务中间件，确认真实进程组装顺序和双端隔离。
 	web.env = append(web.env, "WEB_BFF_SESSION_ENABLED=true", "WEB_BFF_SESSION_REQUIRE_LOGIN=true",
 		"WEB_BFF_RATE_LIMIT_ENABLED=true", "WEB_BFF_RATE_LIMIT_LIMIT=1",

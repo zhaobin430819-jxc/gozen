@@ -23,6 +23,8 @@ docs:
   enabled: false
 
 log:
+  # 每隔指定时间重新读取配置，仅允许更新日志级别。默认关闭，开启时至少 1s。
+  # reloadInterval: 5s
   level: info   # 常用级别为 debug、info、warn、error。
   format: auto  # 支持 text、json；auto 在本地使用 text，其他环境使用 json。
 

@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"syscall"
 
 	"github.com/spf13/viper"
 )
@@ -26,7 +27,7 @@ func LoadFile(path string, dst any, options ...FileOptions) error {
 	if len(options) == 1 {
 		opts = options[0]
 	}
-	v, err := readFiles(path, map[string]bool{})
+	v, err := readFiles(path, map[string]bool{}, false)
 	if err != nil {
 		return err
 	}
@@ -43,7 +44,7 @@ func LoadFile(path string, dst any, options ...FileOptions) error {
 }
 
 // readFiles 从左到右合并公共文件，当前文件拥有最高文件优先级。
-func readFiles(path string, active map[string]bool) (*viper.Viper, error) {
+func readFiles(path string, active map[string]bool, application bool) (*viper.Viper, error) {
 	abs, err := filepath.Abs(path)
 	if err != nil {
 		return nil, err
@@ -56,12 +57,36 @@ func readFiles(path string, active map[string]bool) (*viper.Viper, error) {
 	src := viper.New()
 	src.SetConfigFile(abs)
 	src.SetConfigType("yaml")
-	if err = src.ReadInConfig(); err != nil {
-		var pe *os.PathError
-		if errors.As(err, &pe) {
-			return nil, pe
-		}
+	// 非阻塞打开后检查同一个文件描述符，避免路径替换为管道时卡住。
+	f, err := os.OpenFile(abs, os.O_RDONLY|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		return nil, err
+	}
+	info, err := f.Stat()
+	if err != nil {
+		f.Close()
+		return nil, err
+	}
+	if !info.Mode().IsRegular() {
+		f.Close()
+		return nil, fmt.Errorf("configuration must be a regular file: %s", abs)
+	}
+	err = src.ReadConfig(f)
+	f.Close()
+	if err != nil {
 		return nil, fmt.Errorf("cannot parse YAML in %s", abs)
+	}
+	// 展平配置后空映射会丢失，必须先检查每层文件中显式声明的级别。
+	if application {
+		block, _ := src.Get("log").(map[string]any)
+		value, exists := block["level"]
+		if !exists {
+			value = src.Get("log.level")
+			exists = value != nil
+		}
+		if _, valid := value.(string); exists && !valid {
+			return nil, fmt.Errorf("log.level must be a string in %s", abs)
+		}
 	}
 	data := src.AllSettings()
 	raw, ok := data["includes"]
@@ -82,7 +107,7 @@ func readFiles(path string, active map[string]bool) (*viper.Viper, error) {
 		if !filepath.IsAbs(p) {
 			p = filepath.Join(filepath.Dir(abs), p)
 		}
-		child, err := readFiles(p, active)
+		child, err := readFiles(p, active, application)
 		if err != nil {
 			return nil, err
 		}

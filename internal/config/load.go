@@ -50,7 +50,7 @@ func load(name string, opts Options, runtimeOnly bool) (Config, error) {
 	if err != nil {
 		return c, err
 	}
-	v, err := readFiles(abs, map[string]bool{})
+	v, err := readFiles(abs, map[string]bool{}, !runtimeOnly)
 	if err != nil {
 		return c, err
 	}

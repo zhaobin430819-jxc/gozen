@@ -1,5 +1,11 @@
 # GoZen 升级指南
 
+## 从 v0.4.1 升级至 v0.4.2
+
+1. 确认配置和 includes 使用普通文件。共享加载器也会拒绝自定义配置中的管道和设备文件。BFF 配置显式声明的 `log.level` 必须为字符串，要使用默认值时删除该键。备份程序和配置。执行 `make build build-cli VERSION=v0.4.2 BIN_DIR=bin/v0.4.2`。原配置默认不监听，HTTP 契约和数据库结构不变。独立项目对照新版骨架合并 internal/app、internal/config/log.go 和 internal/infra/logger 的修改与测试。
+2. 逐端用新程序执行 `config validate`，替换程序后验证双探针和 Hello。需要[运行时配置更新](docs/reload.md)时设置 `log.reloadInterval` 并重启，先在单个副本验证日志级别切换。
+3. 回退前恢复原配置（包括 includes），删除新增的轮询字段和对应环境变量。v0.4.1 严格校验会拒绝新字段。用原程序校验、重启并复查探针和访问日志。无需数据回滚。
+
 ## 从 v0.4.0 升级至 v0.4.1
 
 本期增加[会话、限流、写请求幂等与文件存储](docs/api.md)。原有配置可以继续使用，四项默认关闭。未增加 Go 依赖、数据库迁移或默认业务路由，Worker、Cron 和队列配置保持不变。

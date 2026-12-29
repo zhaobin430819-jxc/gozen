@@ -14,6 +14,8 @@ redis:
   enabled: false
 {{- if eq .Env "local"}}
 
+# 运行时仅可更新日志级别，轮询默认关闭，开启时至少 1s。
+# log: {level: info, reloadInterval: 5s}
 # v0.4.1 起支持以下可选能力。多副本共享请求状态时设置 driver 为 redis，启用对应实例并填写项目命名空间。
 # apiState: {driver: memory, instance: default, namespace: "", maxEntries: 10000}
 # session: {enabled: false, requireLogin: false, cookieName: "", secure: true, ttl: 30m}

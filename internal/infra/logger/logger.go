@@ -14,7 +14,11 @@ import (
 
 // New 创建会对配置密钥脱敏的日志器，底层错误中的密钥也会被遮盖。
 func New(cfg config.Log, out io.Writer, secrets ...string) *slog.Logger {
-	var level slog.Level
+	return NewWithLevel(cfg, out, new(slog.LevelVar), secrets...)
+}
+
+// NewWithLevel 让同一应用派生的日志器共享级别开关。
+func NewWithLevel(cfg config.Log, out io.Writer, level *slog.LevelVar, secrets ...string) *slog.Logger {
 	// 配置加载时已校验日志级别。
 	_ = level.UnmarshalText([]byte(cfg.Level))
 	opts := &slog.HandlerOptions{Level: level, ReplaceAttr: func(_ []string, a slog.Attr) slog.Attr {

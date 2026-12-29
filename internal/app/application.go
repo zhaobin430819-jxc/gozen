@@ -23,6 +23,7 @@ type routerFactory func(*bootstrap.Dependencies) *gin.Engine
 
 type Application struct {
 	name       string
+	opts       config.Options
 	Config     config.Config
 	API        []gin.HandlerFunc
 	Validation []validator.Option
@@ -36,12 +37,14 @@ func newApplication(name string, opts config.Options, router routerFactory) (*Ap
 	if err != nil {
 		return nil, err
 	}
-	return &Application{name: name, Config: cfg, router: router}, nil
+	opts.File = cfg.File
+	return &Application{name: name, opts: opts, Config: cfg, router: router}, nil
 }
 
 func (a *Application) Serve(ctx context.Context, listening func() error) (err error) {
 	c := a.Config
-	log := logger.New(c.Log, os.Stdout, c.LogSecrets()...).With("service", a.name, "env", c.Env, "version", buildinfo.Version)
+	var level slog.LevelVar
+	log := logger.NewWithLevel(c.Log, os.Stdout, &level, c.LogSecrets()...).With("service", a.name, "env", c.Env, "version", buildinfo.Version)
 	defer func() {
 		log.Info("server stopped")
 		if info, e := os.Stdout.Stat(); e == nil && info.Mode().IsRegular() {
@@ -94,5 +97,11 @@ func (a *Application) Serve(ctx context.Context, listening func() error) (err er
 		return err
 	}
 	log.Info("listening", "addr", ln.Addr().String(), "env", c.Env, "config", c.File)
+	if c.Log.ReloadInterval > 0 {
+		// 更新记录独立于业务日志阈值，调高阈值后仍能看到变更。
+		audit := logger.New(config.Log{Level: "info", Format: c.Log.Format}, os.Stdout, c.LogSecrets()...).With("service", a.name, "env", c.Env)
+		stop := a.watchLog(ctx, &level, audit)
+		defer stop()
+	}
 	return runServer(ctx, srv, ln, ready, c.Server.ShutdownTimeout)
 }
