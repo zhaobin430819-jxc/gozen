@@ -22,11 +22,33 @@ bin/admin_bff serve --env dev
 
 开发端口默认从 8182 分配。查看新端配置确认端口后，访问 `/api/admin/v1/order/1`、`/docs` 或 `/openapi.json`。替换 `internal/module/order/repository` 中的内存仓储即可接入真实数据。
 
+## 中间件与数据库仓储
+
+使用 v1.1.0 开发版或支持以下命令的 gozen。创建 Admin 后可分别生成公用和端内的 Gin 中间件。
+
+```sh
+gozen middleware audit --shared
+gozen middleware audit --bff admin
+```
+
+在 Admin 路由中将 `{{.}}/internal/bff/middleware` 和 `{{.}}/internal/bff/admin_bff/middleware` 分别导入为 shared 和 local。业务路由注册前调用 `api.Use(shared.Audit(), local.Audit())`。模板默认放行，其他端按需各自挂载。
+
+启用 Web 的 MySQL 并提供 `WEB_BFF_MYSQL_DSN` 后，可从已有表生成模型、类型化查询和仓储。
+
+```sh
+make gen-model MODULE=order TABLES=orders,order_items
+go test ./internal/module/order/...
+```
+
+输出位于 `internal/module/order/{model,query,repository}`。使用 `repository.NewOrderRepository(db)` 注入数据库，事务内传入回调上下文。无主键表只生成新增和列表方法。固定生成表清单，手写扩展放在独立文件中。省略 MODULE 时仅在 `internal/generated/<实例名>` 生成模型和查询。
+
 ## 配置与运行
 
 各端按 `configs/<端名>` 分开配置。仅 dev 默认开启文档，MySQL 和 Redis 默认关闭。使用 local 环境前复制 local.example.yaml 为 local.yaml。可用端名大写前缀的环境变量覆盖配置，例如 `WEB_BFF_SERVER_ADDR`。凭据使用环境变量注入，切勿提交到仓库。生产部署前检查认证、监听地址和日志目录。
 
 使用 `bin/web_bff config validate --env prod` 验证配置。后台运行可用 start、status、restart 和 stop，每次使用相同环境参数。
+
+从项目根目录启动时，编辑 `banner.txt` 自定义横幅，可使用 `{service}`、`{env}`、`{version}`。开发和本地示例开启横幅，测试与生产默认关闭。修改服务 YAML 中的 `banner.enabled` 后重启生效。也可通过 `WEB_BFF_BANNER_ENABLED=false` 等环境变量临时关闭。
 
 ## 可选业务能力
 

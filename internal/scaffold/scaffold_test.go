@@ -43,6 +43,9 @@ func missing(t *testing.T, dir, file string) {
 
 func TestInitStandalone(t *testing.T) {
 	dir := initProject(t)
+	if !strings.Contains(read(t, dir, "banner.txt"), "GoZen") {
+		t.Fatal("新项目根目录缺少 GoZen 横幅")
+	}
 	if got := modfile.ModulePath([]byte(read(t, dir, "go.mod"))); got != sample {
 		t.Fatal(got)
 	}
@@ -108,6 +111,9 @@ func TestGenerateModulesAndBFFs(t *testing.T) {
 			}
 			if cfg.Server.Addr != fmt.Sprintf("127.0.0.1:%d", dev+env.offset) || cfg.Server.Prefix != "/api/"+strings.TrimSuffix(name, "_bff")+"/v1" {
 				t.Fatal(cfg.Server, err)
+			}
+			if cfg.Banner.Enabled != (env.name == "dev" || env.name == "local") {
+				t.Fatalf("%s 的 %s 横幅开关错误", name, env.name)
 			}
 			if cfg.Env != env.name || cfg.MySQL.Enabled || cfg.Redis.Enabled || cfg.Docs.Enabled != (env.name == "dev") || cfg.Runtime.RunDir != filepath.Join(dir, "run", name, env.name) {
 				t.Fatalf("%s/%s 的环境、依赖、文档或运行目录不正确", name, env.name)
@@ -212,4 +218,50 @@ func TestWriteRollback(t *testing.T) {
 		t.Fatal("不应沿符号链接写入")
 	}
 	missing(t, outside, "out")
+}
+
+func TestMiddleware(t *testing.T) {
+	dir := initProject(t)
+	for _, base := range []string{sharedMiddleware, "internal/bff/web_bff/middleware", "internal/bff/app_bff/middleware"} {
+		if !strings.Contains(read(t, dir, base+"/doc.go"), "package middleware") {
+			t.Fatal("缺少中间件包说明", base)
+		}
+		// 还原没有中间件目录的旧项目。
+		if err := os.RemoveAll(filepath.Join(dir, base)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, _, err := BFF(dir, "ops", "hello", 0); err != nil {
+		t.Fatal(err)
+	}
+	read(t, dir, "internal/bff/ops_bff/middleware/doc.go")
+	doc := filepath.Join(dir, sharedMiddleware, "doc.go")
+	read(t, dir, sharedMiddleware+"/doc.go")
+	const custom = "// middleware 自定义说明。\npackage middleware\n"
+	if err := os.WriteFile(doc, []byte(custom), 0644); err != nil {
+		t.Fatal(err)
+	}
+	for _, bff := range []string{"", "web_bff", "app"} {
+		file, err := Middleware(dir, "audit", bff == "", bff)
+		if err != nil || !strings.Contains(read(t, dir, file), "func Audit() gin.HandlerFunc") {
+			t.Fatal(file, err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, file), []byte(custom), 0644); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := Middleware(dir, "audit", bff == "", bff); !errors.Is(err, fs.ErrExist) || read(t, dir, file) != custom {
+			t.Fatal("未保护已有中间件", file, err)
+		}
+	}
+	if err := Module(dir, "order"); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := BFF(dir, "admin", "order", 0); err != nil {
+		t.Fatal(err)
+	}
+	read(t, dir, "internal/bff/admin_bff/middleware/doc.go")
+	if read(t, dir, sharedMiddleware+"/doc.go") != custom || read(t, dir, sharedMiddleware+"/audit.go") != custom {
+		t.Fatal("新增端修改了公用代码")
+	}
+	missing(t, dir, "internal/bff/admin_bff/middleware/audit.go")
 }

@@ -15,6 +15,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/spf13/cobra"
+	"gozen.com/framework/internal/pkg/banner"
 	"gozen.com/framework/internal/pkg/buildinfo"
 	"gozen.com/framework/internal/worker"
 )
@@ -65,6 +66,10 @@ func command() *cobra.Command {
 		}
 		if cmd.Name() == "enqueue" && handlers[args[0]] == nil {
 			return fmt.Errorf("未知任务类型 %q", args[0])
+		}
+		if cmd.Name() == "serve" || cmd.Name() == "cron" {
+			// 后台任务的结构化日志使用标准错误，横幅单独写入标准输出。
+			banner.Print(cmd.OutOrStdout(), cfg.Banner, "worker "+cmd.Name(), env)
 		}
 		ctx := cmd.Context()
 		queue, err := worker.Open(ctx, cfg, os.Getenv("WORKER_REDIS_PASSWORD"))

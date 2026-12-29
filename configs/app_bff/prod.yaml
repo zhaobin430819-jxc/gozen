@@ -1,6 +1,13 @@
-# 生产环境。通过 APP_BFF_MYSQL_DSN 和 APP_BFF_REDIS_PASSWORD 注入凭据。
-includes: [../shared/runtime.prod.yaml]
+# 生产环境。可用 APP_BFF_SERVER_ADDR 覆盖监听地址。
+# 公共文件按列表顺序合并，当前文件优先。路径相对本文件，例如 ["../common/server.yaml"]。
+includes: []
 env: prod
+
+# 启动横幅内容见项目根目录的 banner.txt。
+banner:
+  enabled: false
+
+# HTTP 服务。探针 /healthz 和 /readyz 不受业务前缀影响。
 server:
   addr: "127.0.0.1:8381"
   prefix: /api/app/v1
@@ -8,45 +15,168 @@ server:
   readTimeout: 15s
   writeTimeout: 15s
   idleTimeout: 60s
-  requestTimeout: 10s
-  maxBodyBytes: 2097152
-  maxHeaderBytes: 1048576
+  requestTimeout: 10s      # 业务处理时限，建议小于写入超时。
+  maxBodyBytes: 2097152    # 请求体上限为 2 MiB。
+  maxHeaderBytes: 1048576  # 请求头上限为 1 MiB。
   startupTimeout: 15s
   shutdownTimeout: 12s
-  probeTimeout: 2s
+  probeTimeout: 2s         # 所有就绪检查共用的时限。
+
+# 开启后可访问 http://127.0.0.1:8381/docs 和 /openapi.json。
+docs:
+  enabled: false
+
 log:
-  level: info
-  format: json
+  # 每隔指定时间重新读取配置，仅允许更新日志级别。默认关闭，开启时至少 1s。
+  # reloadInterval: 5s
+  level: info   # 常用级别为 debug、info、warn、error。
+  format: auto  # 支持 text、json；auto 在本地使用 text，其他环境使用 json。
+
+# required 默认开启。设为 false 时连接失败不阻止启动，后台持续检查恢复情况。
+health:
+  interval: 5s       # 可选组件检查和失败重试间隔。
+  timeout: 2s        # 单次后台检查超时。
+  closeTimeout: 2s   # 所有组件共享的关闭预算。
+
+# 完整 DSN 优先。也可填写用户名和数据库名，密码仅引用环境变量。
 mysql:
-  enabled: true
-  dialTimeout: 3s
-  readTimeout: 5s
-  writeTimeout: 5s
-  queryTimeout: 3s
-  maxOpen: 25
-  maxIdle: 5
-  connMaxLifetime: 30m
-  connMaxIdleTime: 5m
-  slowThreshold: 200ms
+  # 默认实例使用 APP_BFF_MYSQL_DSN。
+  default:
+    enabled: true
+    required: true
+    host: "127.0.0.1"
+    replicas: []   # 填写已启用的从库实例名，留空时所有请求走当前实例。
+    port: 3306
+    username: ""
+    password: "${APP_BFF_MYSQL_PASSWORD}"
+    database: ""
+    charset: utf8mb4
+    parseTime: true
+    loc: Local
+    dialTimeout: 3s
+    readTimeout: 5s
+    writeTimeout: 5s
+    queryTimeout: 3s
+    maxOpen: 25
+    maxIdle: 5
+    connMaxLifetime: 30m
+    connMaxIdleTime: 5m
+    slowThreshold: 200ms
+  # 订单库示例。启用前填写结构化配置或设置 APP_BFF_MYSQL_ORDERS_DSN。
+  # 各实例独立使用框架默认值，不继承 default 的配置。
+  orders:
+    enabled: false
+    required: true
+    host: "127.0.0.1"
+    replicas: []   # 填写已启用的从库实例名，留空时所有请求走当前实例。
+    port: 3306
+    username: ""
+    password: "${APP_BFF_MYSQL_ORDERS_PASSWORD}"
+    database: ""
+    charset: utf8mb4
+    parseTime: true
+    loc: Local
+    dialTimeout: 3s
+    readTimeout: 5s
+    writeTimeout: 5s
+    queryTimeout: 3s
+    maxOpen: 20
+    maxIdle: 5
+    connMaxLifetime: 30m
+    connMaxIdleTime: 5m
+    slowThreshold: 200ms
+
+# Redis 密码只从环境变量读取，未开启身份验证时可省略。
 redis:
-  enabled: true
-  addr: "127.0.0.1:6379"
-  username: ""
-  db: 0
-  poolSize: 10
-  timeout: 2s
+  # 默认实例使用 APP_BFF_REDIS_PASSWORD。
+  default:
+    enabled: true
+    required: true
+    password: "${APP_BFF_REDIS_PASSWORD}"
+    addr: "127.0.0.1:6379"
+    username: ""
+    db: 0
+    poolSize: 10
+    timeout: 2s
+  # 会话实例使用 APP_BFF_REDIS_SESSION_PASSWORD。
+  session:
+    enabled: false
+    required: true
+    password: "${APP_BFF_REDIS_SESSION_PASSWORD}"
+    addr: "127.0.0.1:6379"
+    username: ""
+    db: 1
+    poolSize: 10
+    timeout: 2s
+
+# 业务中间件仅作用于本端 API。多副本使用 redis 时须启用对应实例并设置项目命名空间。
+# 可通过 APP_BFF_RATE_LIMIT_ENABLED 和 APP_BFF_API_STATE_DRIVER 等环境变量覆盖。
+apiState:
+  driver: memory
+  instance: default
+  namespace: ""
+  maxEntries: 10000  # 内存满时拒绝新记录，不淘汰有效状态。
+session:
+  enabled: false
+  requireLogin: false  # 登录入口应允许覆盖已失效的凭据。
+  cookieName: ""  # 留空按项目、端和环境生成。自定义时各项目应使用不同名称。
+  secure: true
+  ttl: 30m
+rateLimit:
+  enabled: false
+  limit: 60
+  window: 1m
+idempotency:
+  enabled: false
+  requireKey: true
+  ttl: 5m  # 不得短于业务请求超时。
+
+# 仅供业务注入的私有小文件存储，路径相对配置文件，自动追加小写环境名和端名。
+storage:
+  enabled: false
+  root: ../../run/objects
+  maxBytes: 8388608
+
 cache:
+  # auto 在启动时优先使用指定 Redis 实例，未启用时使用内存。
+  # memory 仅使用内存，redis 仅使用 Redis，multi 使用本地内存和 Redis 两级缓存。
+  namespace: ""  # 非空时为键添加命名空间和冒号。
+  jitter: 0s     # 在有效期内随机缩短的最大时长，零表示关闭。
+  invalidationChannel: ""  # multi 可用相同的 Redis 频道接收跨进程失效通知。
+  driver: auto
+  instance: default  # redis 和 multi 要求此实例已启用。
   ttl: 5m
+  maxEntries: 10000  # 本地内存缓存的最大条目数。
+
+# 出站 HTTP 客户端，所有尝试共享一次请求的超时预算。
+httpClient:
+  default:
+    baseURL: ""
+    timeout: 5s
+    maxIdleConns: 100
+    maxIdlePerHost: 10
+    retries: 0                # 取值 0 至 5，仅对 GET 和 HEAD 重试。
+    maxResponseBytes: 4194304 # 响应体上限为 4 MiB。
+# 可按需添加其他命名客户端，独立使用默认值。
+# payment:
+#   baseURL: "https://example.org/api/"
+#   timeout: 3s
+#   retries: 0
+
+# 进程管理。相对路径以本文件所在目录为基准。
 runtime:
-  # 设为零时使用排空、探测和关闭超时之和再加五秒。
-  stopTimeout: 0s
+  stopTimeout: 0s  # 零表示自动计算完整停机预算，显式值不得更短。
   # PID 文件和后台日志文件由运行目录及进程名自动生成。
   runDir: ../../run/app_bff/prod
+
 cors:
   enabled: false
   credentials: false
+  # 开启跨域时填写允许的来源，例如 ["http://localhost:5173"]。携带凭据时不能使用通配符。
   origins: []
+
 telemetry:
-  # 空地址关闭指标服务，追踪开启后通过 OTLP 环境变量指定采集器。
+  # 留空关闭指标服务。可设为 "127.0.0.1:9081"，通过独立端口访问 /metrics。
   metricsAddr: ""
+  # 开启后用 OTEL_EXPORTER_OTLP_TRACES_ENDPOINT 指定采集地址，例如 http://127.0.0.1:4318/v1/traces。
   tracing: false

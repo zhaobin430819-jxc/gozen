@@ -20,6 +20,7 @@ type Config struct {
 	HTTPClientInstances map[string]HTTPClient
 	MySQLInstances      map[string]MySQL
 	RedisInstances      map[string]Redis
+	Banner              Banner
 	Docs                Docs
 	HTTPClient          HTTPClient
 	Env                 string
@@ -45,6 +46,7 @@ func defaults(name string) map[string]any {
 	maps.Copy(values, redisDefaults())
 	maps.Copy(values, cacheDefaults())
 	maps.Copy(values, clientDefaults())
+	maps.Copy(values, BannerDefaults())
 	values["docs.enabled"] = false
 	maps.Copy(values, runtimeDefaults(name))
 	maps.Copy(values, corsDefaults())

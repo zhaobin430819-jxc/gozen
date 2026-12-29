@@ -1,5 +1,8 @@
 # 每个项目和环境应使用独立的队列命名空间。通过 WORKER_REDIS_PASSWORD 注入密码。
 namespace: gozen-local
+# 启动横幅内容见项目根目录的 banner.txt。
+banner:
+  enabled: true
 redis:
   addr: "127.0.0.1:6379"
   db: 0

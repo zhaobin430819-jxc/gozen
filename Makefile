@@ -51,7 +51,7 @@ BFF ?= web_bff
 CONFIG_ENV ?= dev
 .PHONY: gen-model
 gen-model:
-	go run ./tools/modelgen -database "$(DATABASE)" -app "$(BFF)" -env "$(CONFIG_ENV)" -tables "$(TABLES)" -config "$(CONFIG_FILE)"
+	go run ./tools/modelgen -database "$(DATABASE)" -app "$(BFF)" -env "$(CONFIG_ENV)" -tables "$(TABLES)" -config "$(CONFIG_FILE)"$(if $(MODULE), -module "$(MODULE)")
 
 .PHONY: verify-release
 verify-release test-upgrade package: export VERSION := $(VERSION)
@@ -66,7 +66,7 @@ TARGETS ?= linux/amd64,linux/arm64,darwin/amd64,darwin/arm64
 dev:
 	"$(BIN_DIR)/gozen" dev "$(BFF)" --env "$(CONFIG_ENV)" --config "$(CONFIG_FILE)"
 dist:
-	"$(BIN_DIR)/gozen" build --version "$(VERSION)" --commit "$(COMMIT)" --built-at "$(BUILT_AT)" --targets "$(TARGETS)" --out "$(DIST_DIR)"
+	"$(BIN_DIR)/gozen" build $(DIST_COMMANDS) --version "$(VERSION)" --commit "$(COMMIT)" --built-at "$(BUILT_AT)" --targets "$(TARGETS)" --out "$(DIST_DIR)"
 # 组合执行时先完成构建，单独校验时保留已有产物。
 verify-dist: $(filter dist,$(MAKECMDGOALS))
 	"$(BIN_DIR)/gozen" verify "$(DIST_DIR)"
@@ -81,5 +81,11 @@ test-upgrade:
 
 # 正式归档固定以版本号作为顶层目录，避免混用其他版本的校验清单。
 .PHONY: package
+# 仅正式归档固定四个入口，避免把开发机额外生成的业务端带入发布包。
+package: override DIST_COMMANDS := web_bff app_bff worker gozen
 package: dist
 	sh integration/package.sh "$(abspath $(BIN_DIR))/gozen" "$(abspath $(DIST_DIR))" "$(abspath $(BIN_DIR))/gozen-$(VERSION).tar.gz"
+
+.PHONY: test-modelgen
+test-modelgen:
+	go test -tags=modelgen -count=1 -timeout 6m -run '^TestModelGeneration$$' ./integration

@@ -6,12 +6,39 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"os"
 	"strings"
 	"testing"
 
 	"github.com/google/uuid"
 	"gozen.com/framework/internal/worker"
 )
+
+func TestWorkerBanner(t *testing.T) {
+	t.Chdir(t.TempDir())
+	t.Setenv("WORKER_BANNER_ENABLED", "")
+	if err := os.WriteFile("banner.txt", []byte("{service} / {env}"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile("worker.yaml", []byte("namespace: demo\nbanner: {enabled: true}\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	// 预先取消上下文，避免实际连接 Redis 或执行任务。
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	for _, action := range []string{"serve", "cron"} {
+		var out bytes.Buffer
+		cmd := command()
+		cmd.SetOut(&out)
+		cmd.SetArgs([]string{action, "--config", "worker.yaml", "--env", "test"})
+		if err := cmd.ExecuteContext(ctx); !errors.Is(err, context.Canceled) {
+			t.Fatalf("%s 未按预期取消：%v", action, err)
+		}
+		if got := out.String(); got != "worker "+action+" / test\n" {
+			t.Fatalf("%s 横幅不匹配：%q", action, got)
+		}
+	}
+}
 
 func TestWorkerEnqueueLostReply(t *testing.T) {
 	var accepted worker.Task

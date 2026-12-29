@@ -12,6 +12,8 @@ import (
 	"golang.org/x/mod/modfile"
 	"golang.org/x/mod/module"
 	"gozen.com/framework"
+	"gozen.com/framework/internal/pkg/banner"
+	"gozen.com/framework/internal/pkg/codegen"
 )
 
 const sourceModule = "gozen.com/framework"
@@ -35,7 +37,7 @@ func Init(dir, modulePath string) error {
 	if err := os.MkdirAll(dir, 0755); err != nil {
 		return err
 	}
-	root, closeProject, err := openForGeneration(dir)
+	root, closeProject, err := codegen.OpenProject(dir)
 	if err != nil {
 		return err
 	}
@@ -48,7 +50,8 @@ func Init(dir, modulePath string) error {
 		return fmt.Errorf("初始化需要空目录，%s 已有文件", dir)
 	}
 
-	out := files{}
+	// 新项目使用框架默认横幅，不把本地自定义内容打包进生成器。
+	out := files{"banner.txt": []byte(banner.Default)}
 	err = fs.WalkDir(gozen.Skeleton, ".", func(name string, entry fs.DirEntry, err error) error {
 		if err != nil || entry.IsDir() {
 			return err
@@ -66,10 +69,10 @@ func Init(dir, modulePath string) error {
 			if err := mod.AddModuleStmt(modulePath); err != nil {
 				return err
 			}
-			// 生成项目不包含 CLI，这两个库仅由框架已有依赖间接引入。
+			// 生成项目不包含 CLI，YAML 库仅由框架已有依赖间接引入。
 			req := make([]*modfile.Require, 0, len(mod.Require))
 			for _, r := range mod.Require {
-				indirect := r.Indirect || r.Mod.Path == "golang.org/x/mod" || r.Mod.Path == "go.yaml.in/yaml/v3"
+				indirect := r.Indirect || r.Mod.Path == "go.yaml.in/yaml/v3"
 				req = append(req, &modfile.Require{Mod: r.Mod, Indirect: indirect})
 			}
 			mod.SetRequireSeparateIndirect(req)
@@ -92,7 +95,7 @@ func Init(dir, modulePath string) error {
 		}
 	}
 	for i, name := range []string{"web_bff", "app_bff"} {
-		if err := out.configs(name, 8180+i); err != nil {
+		if err := out.configs(name, 8180+i, true); err != nil {
 			return err
 		}
 	}

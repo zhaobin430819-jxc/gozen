@@ -146,3 +146,4 @@ cfg="$PWD/configs/web_bff/dev.yaml"
   WEB_BFF_MYSQL_DSN="$INTEGRATION_MYSQL_DSN" ./modelgen -config "$cfg" -tables hello_templates
   go test ./internal/generated/...
 )
+make test-modelgen

@@ -1,5 +1,29 @@
 # GoZen 更新记录
 
+## 未发布
+
+### v1.1.0 发布验收中
+
+- B15　框架和独立项目的 `make gen-model` 增加可选参数 `MODULE`，支持[模块仓储](docs/extensions.md#模块仓储)、完整复合主键和上下文事务。无主键表只生成新增和列表。省略 `MODULE` 保持按实例生成。
+- B16　新增 [`gozen middleware`](docs/cli.md#生成业务中间件)，通过 `--shared` 或 `--bff` 指定作用域。新项目及新增端初始化中间件包，路由显式注册。
+- 框架仓库 App 端的 dev、test、prod 分别监听 18081、8281、8381，PID 和后台日志按环境隔离。独立项目的 App 开发端口仍为 8181。
+- BFF、Worker 和 Cron 支持[启动横幅](README.md#启动横幅)。在项目根目录编辑 `banner.txt`，按服务和环境设置 `banner.enabled`。新项目包含横幅示例。
+- `make package` 固定打包框架的四个入口，避免把开发机额外生成的 BFF 带入归档。普通 `make dist` 仍构建项目中的全部命令。
+
+### v1.1.0 发布分支本地验收
+
+基于 v1.0.0 提交 `08e85c4` 的候选快照，构建标识 `v1.1.0 / 08e85c4-dirty`。环境为 macOS arm64、Apple M5、Go 1.27.5、Docker Compose v5.0.2。未打标签，正式归档仍需在标签工作流完成后复验。
+
+| 项目 | 验收结果 |
+| --- | --- |
+| 源码与命令 | `go mod tidy -diff`、`make lint test-race build build-cli test-standalone test-cli test-tools` 通过。覆盖独立构建、业务路由隔离、热重载、进程组清理和篡改检测 |
+| 性能 | [同机交替复测](docs/benchmarks.md#v110-发布分支复测)对照 v1.0.0，三个场景的分配次数和字节数一致，未观察到耗时回退 |
+| 升级与回退 | `make test-upgrade` 通过。以 v0.4.2、v1.0.0-rc.1、v1.0.0 为基线，分别验证旧项目创建中间件和第三端、双端使用原生产配置升级与回退。演练关闭外部依赖 |
+| 容器联调 | 部署 Compose 配置校验和 `make verify-release` 通过。验证双端探针、生产文档关闭、优雅停止、Goose 迁移与回退、MySQL 8.4.4 主从故障恢复、Redis 7.4.2、Worker、Cron、OTLP 和两种模型生成方式 |
+| 故障清理 | 单独执行 `sh integration/verify.sh --fail-after-start`，返回预期退出码 42，临时容器、网络、卷、镜像和工作目录清理检查通过 |
+| 四平台归档 | `make package` 通过。解包复核 SHA256SUMS、16 个程序的版本和提交，以及四个平台各三份生产配置。Linux 使用本机 Docker，amd64 使用兼容环境，配置只做离线校验 |
+| 洁净安装 | 从包内 CLI 创建独立预约项目并验证真实 HTTP 请求。另建独立项目生成两种中间件、第三端与三张表的仓储，验证重复创建保护、CRUD、复合主键与事务回滚 |
+
 ## v1.0.0
 
 首个稳定版沿用 v1.0.0-rc.1 的运行时、配置和项目骨架。没有新增弃用项或数据库迁移。参阅[兼容性与发行约定](docs/compatibility.md)、[升级指南](UPGRADE.md)及[预约示例](examples/booking/README.md)。

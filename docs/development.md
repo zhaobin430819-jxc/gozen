@@ -21,11 +21,11 @@ APP_BFF_MYSQL_ENABLED=false APP_BFF_REDIS_ENABLED=false go run ./cmd/app_bff ser
 ```sh
 curl -i http://127.0.0.1:8180/readyz
 curl -sS 'http://127.0.0.1:8180/api/web/v1/hello?name=Ada&lang=en'
-curl -sS -H 'Content-Type: application/json' -d '{"name":"小明"}' http://127.0.0.1:8181/api/app/v1/hello
+curl -sS -H 'Content-Type: application/json' -d '{"name":"小明"}' http://127.0.0.1:18081/api/app/v1/hello
 curl -i 'http://127.0.0.1:8180/api/web/v1/hello?lang=fr'
 ```
 
-预期就绪返回 200。Web 的 `data` 包含 name、lang 和 `message: "Hello, Ada!"`，App 只返回消息字段，内容为“你好，小明！”。最后一条应返回 400，业务码为 40000。浏览器访问 [Web Swagger UI](http://127.0.0.1:8180/docs) 或 [App OpenAPI](http://127.0.0.1:8181/openapi.json)。前台服务用 Ctrl+C 退出。
+预期就绪返回 200。Web 的 `data` 包含 name、lang 和 `message: "Hello, Ada!"`，App 只返回消息字段，内容为“你好，小明！”。最后一条应返回 400，业务码为 40000。浏览器访问 [Web Swagger UI](http://127.0.0.1:8180/docs) 或 [App OpenAPI](http://127.0.0.1:18081/openapi.json)。前台服务用 Ctrl+C 退出。
 
 如需[开发热重载](cli.md#开发热重载)，可将上面的 `go run ./cmd/web_bff serve --env dev` 替换为 `make dev BFF=web_bff`，保留环境变量。App 端使用 `BFF=app_bff`。
 

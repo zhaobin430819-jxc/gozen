@@ -4,11 +4,13 @@
 
 Go module 为 `gozen.com/framework`。Web、App 分别编译成独立的 Unix 可执行文件，各自管理配置、连接池、HTTP 服务、PID 和日志。两个进程各自注册健康探针和 Hello 接口，通过进程内调用复用同一套问候服务。
 
-[GoZen 扩展指南](docs/extensions.md) 包含多文件配置、命名数据源、缓存、生命周期、HTTP 客户端、OpenAPI、代码生成和追踪示例。使用 dev 配置启动后，可访问 [Web 接口文档](http://127.0.0.1:8180/docs) 或 [App 接口文档](http://127.0.0.1:8181/docs)。
+[GoZen 扩展指南](docs/extensions.md) 包含多文件配置、命名数据源、缓存、生命周期、HTTP 客户端、OpenAPI、代码生成和追踪示例。使用 dev 配置启动后，可访问 [Web 接口文档](http://127.0.0.1:8180/docs) 或 [App 接口文档](http://127.0.0.1:18081/docs)。
 
 **v1.0.0 正式版**　[支持范围及弃用规则](docs/compatibility.md) · [独立预约示例](examples/booking/README.md) · [性能基线](docs/benchmarks.md)
 
-在仓库根目录执行 `make test-example` 验证独立预约项目，执行 `make bench` 测量双端请求。包含 v0.4.2 和 v1.0.0-rc.1 标签的检出目录可执行 `make test-upgrade VERSION=v1.0.0` 演练升级与回退。
+在仓库根目录执行 `make test-example` 验证独立预约项目，执行 `make bench` 测量双端请求。包含 v0.4.2、v1.0.0-rc.1 和 v1.0.0 标签的检出目录可执行 `make test-upgrade VERSION=v1.1.0` 演练升级与回退。
+
+**v1.1.0 发布验收中**　`make gen-model MODULE=user TABLES=users,user_roles` 可生成[模块仓储](docs/extensions.md#模块仓储)。`gozen middleware audit --shared` 和 `gozen middleware audit --bff web` 可创建[公用及端内中间件](docs/cli.md#生成业务中间件)。
 
 ## 开发文档导航
 
@@ -20,7 +22,7 @@ Go module 为 `gozen.com/framework`。Web、App 分别编译成独立的 Unix �
 | 启动双端、理解架构、按示例新增接口或业务模块 | [开发手册](docs/development.md) |
 | 统一目录、接口、配置、组件与测试约定 | [开发规范与评审清单](docs/standards.md) |
 | 核对 v0.2.0 的实现范围、验证缺口和处理优先级 | [待完善清单](docs/backlog.md) |
-| 查看 v0.2.1 至 v1.0.0 的分期目标与验收条件 | [版本迭代路线](docs/roadmap.md) |
+| 查看 v0.2.1 至 v1.1.0 的分期目标与验收条件 | [版本迭代路线](docs/roadmap.md) |
 | 查询配置样例、组件使用和上线操作 | [扩展指南](docs/extensions.md) · [使用与部署](docs/framework.md) |
 
 ## 生成独立项目
@@ -28,7 +30,7 @@ Go module 为 `gozen.com/framework`。Web、App 分别编译成独立的 Unix �
 在框架仓库根目录构建 CLI，使用空的同级目录创建业务项目。新项目的 BFF 默认关闭 MySQL 和 Redis。
 
 ```sh
-make build-cli VERSION=v1.0.0
+make build-cli VERSION=v1.1.0
 gozen="$PWD/bin/gozen"
 "$gozen" init example.com/shop --dir ../shop
 cd ../shop
@@ -46,10 +48,10 @@ bin/admin_bff serve --env dev
 
 ```sh
 WEB_BFF_MYSQL_ENABLED=false WEB_BFF_REDIS_ENABLED=false make dev
-make -j2 dist verify-dist VERSION=v1.0.0
+make -j2 dist verify-dist VERSION=v1.1.0
 ```
 
-默认在新目录 `bin/dist/v1.0.0` 生成 Linux、macOS 各自的 amd64、arm64 产物和 SHA256SUMS。再次构建请指定新的 `DIST_DIR`。详见[热重载](docs/cli.md#开发热重载)与[构建参数](docs/cli.md#跨平台构建与校验)。
+默认在新目录 `bin/dist/v1.1.0` 生成 Linux、macOS 各自的 amd64、arm64 产物和 SHA256SUMS。再次构建请指定新的 `DIST_DIR`。详见[热重载](docs/cli.md#开发热重载)与[构建参数](docs/cli.md#跨平台构建与校验)。
 
 ## 后台任务与定时调度
 
@@ -72,7 +74,7 @@ bin/worker serve --env dev
 | --- | --- | --- |
 | Web | `GET http://127.0.0.1:8180/api/web/v1/hello?name=Ada&lang=en` | `{"name":"Ada","lang":"en","message":"Hello, Ada!"}` |
 | Web 表单 | `POST http://127.0.0.1:8180/api/web/v1/hello/en`，表单 `name=Ada` | `{"name":"Ada","lang":"en","message":"Hello, Ada!"}` |
-| App | `POST http://127.0.0.1:8181/api/app/v1/hello`，JSON 请求体 `{"name":"小明"}` | `{"message":"你好，小明！"}` |
+| App | `POST http://127.0.0.1:18081/api/app/v1/hello`，JSON 请求体 `{"name":"小明"}` | `{"message":"你好，小明！"}` |
 
 [自定义中英文校验提示](examples/hello/README.md#自定义中英文校验提示) 使用 `Accept-Language` 切换校验错误语言。DTO 只写字段来源和 `validate` 规则，中英文文案在同目录的 `hello_messages.go` 中维护。
 
@@ -131,7 +133,7 @@ Redis 默认使用 `127.0.0.1:6379` 的 DB 0。启用密码时，分别注入 `W
 | 环境 | 参数 | 各 BFF 配置目录下的文件 | Web 端口 | App 端口 | 日志 |
 | --- | --- | --- | --- | --- | --- |
 | 本地 | `--env local` | `local.yaml` | 8080 | 8081 | info 文本 |
-| 开发 | `--env dev` | `dev.yaml` | 8180 | 8181 | debug 文本 |
+| 开发 | `--env dev` | `dev.yaml` | 8180 | 18081 | Web 为 debug 文本，App 为 info JSON |
 | 测试 | `--env test` | `test.yaml` | 8280 | 8281 | info JSON |
 | 生产 | `--env prod` | `prod.yaml` | 8380 | 8381 | info JSON |
 
@@ -210,6 +212,21 @@ bin/app_bff stop
 - `stop` 先核对锁文件中的 BFF 名、PID 文件和内核报告的锁持有者，再发 SIGTERM。超时默认报错，显式使用 `stop --force` 才会重新核对并发 SIGKILL。正常退出后保留空闲的 .lock 文件，不能在服务运行时删除它。
 - `status` 检查进程锁。应用是否可接流量由 /readyz 判断。`restart` 在未运行时直接启动。检查和停止只读取进程管理配置，无需数据库凭据。重启会先校验完整配置。
 - 实例由 BFF 名及解析后的 PID 路径识别。示例中 Web 使用 `run/web_bff/web_bff.pid` 和 `run/web_bff/web_bff.log`，App 使用 `run/app_bff/app_bff.pid` 和 `run/app_bff/app_bff.log`。如将同一目录下的配置复制到 `alternate.yaml`，保持 PID 路径不变，`bin/web_bff status --config configs/web_bff/alternate.yaml` 可管理同一实例。
+
+## 启动横幅
+
+从项目根目录运行服务，直接编辑 [banner.txt](banner.txt) 即可自定义多行横幅。保留图案中的缩进，按需使用 `{service}`（服务名）、`{env}`（环境）和 `{version}`（构建版本）。修改后重启生效，无需重新编译。
+
+各服务在自己的 YAML 中只配置开关。例如在 [App 开发配置](configs/app_bff/dev.yaml) 中关闭横幅：
+
+```yaml
+banner:
+  enabled: false
+```
+
+未配置时默认开启。随项目提供的开发、本地示例开启，测试、生产配置关闭。临时关闭可用 `APP_BFF_BANNER_ENABLED=false`、`WEB_BFF_BANNER_ENABLED=false` 或 `WORKER_BANNER_ENABLED=false`。文件从进程工作目录读取，缺失、空白、不可读或超过 64 KiB 时显示内置简版横幅。
+
+BFF 前台 `serve` 将横幅写到标准错误，Worker 的 `serve` 和 `cron` 写到标准输出，各自与结构化日志分开。BFF 的 `start`、`restart` 只在交互终端显示一次。后台日志、状态查询和配置校验不会输出横幅。
 
 ## 配置优先级
 

@@ -13,10 +13,15 @@ import (
 	"time"
 )
 
+// IsBackgroundChild 判断当前进程是否由 start 或 restart 派生。
+func IsBackgroundChild() bool {
+	return os.Getenv("BFF_LISTEN_PIPE") == "3"
+}
+
 // NotifyListening 通过专用管道通知父进程，当前子进程已成功监听端口。
 // 这样即使占用目标端口的其他服务通过健康检查，也不会误判为启动成功。
 func NotifyListening() error {
-	if os.Getenv("BFF_LISTEN_PIPE") != "3" {
+	if !IsBackgroundChild() {
 		return nil
 	}
 	f := os.NewFile(3, "listen-pipe")

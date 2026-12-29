@@ -1,0 +1,11 @@
+package middleware
+
+import "github.com/gin-gonic/gin"
+
+// {{.}} 在业务路由组中显式注册后生效。
+func {{.}}() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		// 在此处理请求。需要提前结束时调用 c.Abort() 并返回。
+		c.Next()
+	}
+}

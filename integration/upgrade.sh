@@ -9,7 +9,7 @@ make build-web build-app build-cli BIN_DIR="$work/new" VERSION="$VERSION" COMMIT
 actual=$("$work/new/gozen" version)
 check_build "$actual" "gozen version"
 
-for base in v0.4.2 v1.0.0-rc.1; do
+for base in v0.4.2 v1.0.0-rc.1 v1.0.0; do
   dir="$work/$base"
   mkdir -p "$dir/old"
   base_commit=$(git rev-parse "refs/tags/$base^{commit}")
@@ -19,10 +19,12 @@ for base in v0.4.2 v1.0.0-rc.1; do
   # 新命令在旧骨架上新增第三端，保留已有模块。
   "$dir/old/bin/gozen" init example.com/legacy --dir "$dir/shop"
   "$dir/old/bin/gozen" module order --dir "$dir/shop"
+  "$work/new/gozen" middleware audit --shared --dir "$dir/shop"
+  "$work/new/gozen" middleware audit --bff web --dir "$dir/shop"
   "$work/new/gozen" bff admin --module order --dir "$dir/shop"
   (
     cd "$dir/shop"
-    go test ./internal/bff/admin_bff/...
+    go test ./internal/bff/middleware ./internal/bff/web_bff/middleware ./internal/bff/admin_bff/...
     go build -o bin/admin_bff ./cmd/admin_bff
     bin/admin_bff config validate --env prod
   )

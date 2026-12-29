@@ -39,7 +39,10 @@ func TestGeneratedProject(t *testing.T) {
 	run(project, cli, "init", "example.com/shop/v2")
 	run(project, cli, "module", "order")
 	run(project, cli, "bff", "admin", "--module", "order")
+	run(project, cli, "middleware", "audit", "--shared")
+	run(project, cli, "middleware", "audit", "--bff", "admin")
 	run(project, cli, "bff", "ops_bff")
+	registerTestMiddleware(t, project)
 	t.Run("模型生成参数", func(t *testing.T) { testModelCommand(t, project) })
 	run(project, "go", "mod", "tidy", "-diff")
 	// 外层 Make 可能指定发布版本的 BIN_DIR，临时项目应始终使用自身的 bin 目录。
@@ -106,7 +109,24 @@ func TestGeneratedProject(t *testing.T) {
 		get(base+"/healthz", 200)
 		get(base+"/readyz", 200)
 	}
-	get(web+"/api/web/v1/hello", 200)
+	for _, tc := range []struct {
+		url           string
+		shared, local bool
+	}{
+		{web + "/api/web/v1/hello", true, false},
+		{admin + "/api/admin/v1/order/1", true, true},
+		{ops + "/api/ops/v1/hello", false, false},
+		{admin + "/healthz", false, false},
+	} {
+		res, err := client.Get(tc.url)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		if res.StatusCode != 200 || (res.Header.Get("X-Shared") == "1") != tc.shared || (res.Header.Get("X-Local") == "1") != tc.local {
+			t.Fatal("中间件作用域不符", tc.url, res.StatusCode, res.Header)
+		}
+	}
 	get(app+"/openapi.json", 200)
 	get(app+"/api/admin/v1/order/1", 404)
 	get(web+"/api/admin/v1/order/1", 404)
