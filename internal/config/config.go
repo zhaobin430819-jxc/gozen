@@ -11,6 +11,11 @@ import (
 )
 
 type Config struct {
+	APIState            APIState
+	Session             Session
+	RateLimit           RateLimit
+	Idempotency         Idempotency
+	Storage             Storage
 	Health              Health
 	HTTPClientInstances map[string]HTTPClient
 	MySQLInstances      map[string]MySQL
@@ -32,6 +37,7 @@ type Config struct {
 // 新增配置块时，在这里合并默认值，以便加载器自动绑定对应的环境变量。
 func defaults(name string) map[string]any {
 	values := map[string]any{"env": "local"}
+	maps.Copy(values, apiDefaults())
 	maps.Copy(values, healthDefaults())
 	maps.Copy(values, serverDefaults(name))
 	maps.Copy(values, logDefaults())
@@ -92,6 +98,9 @@ func (c Config) Validate() error {
 		return err
 	}
 	if err := c.Runtime.validate(c.File, c.stopBudget()); err != nil {
+		return err
+	}
+	if err := c.validateAPI(); err != nil {
 		return err
 	}
 	return c.CORS.validate()

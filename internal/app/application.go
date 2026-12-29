@@ -62,7 +62,6 @@ func (a *Application) Serve(ctx context.Context, listening func() error) (err er
 	}
 	deps := &bootstrap.Dependencies{
 		Logger:    log,
-		API:       a.API,
 		Server:    c.Server,
 		CORS:      c.CORS,
 		Resources: resources,
@@ -71,6 +70,9 @@ func (a *Application) Serve(ctx context.Context, listening func() error) (err er
 	}
 	if c.Docs.Enabled {
 		deps.HTTP.Docs = openapi.New()
+	}
+	if err := deps.ConfigureAPI(a.name, c, a.API); err != nil {
+		return err
 	}
 	router := a.router(deps)
 	if c.Docs.Enabled {

@@ -65,7 +65,7 @@
 | B07 | P2 | v0.3.0 完成[项目、模块与 BFF 生成](cli.md)，见[生成器回归](../internal/scaffold/scaffold_test.go)、[独立项目验收](../integration/scaffold_test.go)和[环境记录](../CHANGELOG.md#v030-本地验收)。端口分配检查项目配置中的显式地址，运行环境另行确认 |
 | B08 | P2 | v0.3.1 完成[开发热重载与跨平台构建](cli.md#开发热重载)。见[进程及构建回归](../integration/tooling_test.go)和[四平台本地验收](../CHANGELOG.md#v031-本地验收)。仅支持 Unix 进程管理，覆盖 Linux、macOS 的 amd64 和 arm64 |
 | B09 | P2 | v0.4.0 完成[独立 Worker、Cron 和 Redis 队列](worker.md)。见[队列回归](../internal/worker/queue_integration_test.go)、[进程联调](../integration/worker_test.go)和[本地验收](../CHANGELOG.md#v040-本地验收)。任务按 ID 去重，外部副作用由业务保证幂等 |
-| B10 | P2 | [API 扩展点](../internal/bootstrap/dependencies.go) 已有。补可选 Session、限流、幂等和存储适配器。身份来源、权限模型及业务唯一性由业务决定 |
+| B10 | P2 | v0.4.1 完成[可选会话、限流、幂等与文件存储](api.md)。见[业务组回归](../internal/bff/api_test.go)、[Redis 联调](../integration/api_test.go)、[文件存储](../internal/infra/storage/local_test.go)和[本地验收](../CHANGELOG.md#v041-本地验收)。身份、权限与业务唯一性由业务决定，文件使用本地目录 |
 | B11 | P2 | 配置目前在启动时加载。补变更监听、可更新字段白名单、校验失败保留旧值及多实例一致性说明 |
 | B12 | P1 | v0.3.0 采用独立项目骨架，[代码仓库](https://github.com/zhaobin430819-jxc/gozen)提供源码。CLI 从检出目录构建，生成结果不依赖框架模块托管。后续明确长期发行渠道、兼容范围和升级承诺，跨模块 SDK 尚未开放 |
 | B13 | P2 | 补完整业务样例、基准数据、持续回归、发布产物及升级演练。已有 Hello 主要演示请求链和仓储解耦 |

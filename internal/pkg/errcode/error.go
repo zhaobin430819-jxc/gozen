@@ -7,6 +7,9 @@ type Code int
 const (
 	OK               Code = 0
 	InvalidParams    Code = 40000
+	Unauthorized     Code = 40100
+	Duplicate        Code = 40900
+	TooManyRequests  Code = 42900
 	NotFound         Code = 40400
 	BodyTooLarge     Code = 41300
 	Timeout          Code = 50400
@@ -26,6 +29,12 @@ func (code Code) Definition() Definition {
 		return Definition{http.StatusOK, "success", "success"}
 	case InvalidParams:
 		return Definition{http.StatusBadRequest, "参数校验失败", "Parameter validation failed"}
+	case Unauthorized:
+		return Definition{http.StatusUnauthorized, "会话无效或已过期", "Invalid or expired session"}
+	case Duplicate:
+		return Definition{http.StatusConflict, "请勿重复提交", "Duplicate request"}
+	case TooManyRequests:
+		return Definition{http.StatusTooManyRequests, "请求过于频繁", "Too many requests"}
 	case NotFound:
 		return Definition{http.StatusNotFound, "接口不存在", "Not found"}
 	case BodyTooLarge:

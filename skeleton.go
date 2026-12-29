@@ -15,6 +15,11 @@ import "embed"
 //go:embed internal/worker/worker.go internal/worker/schedule.go internal/worker/worker_test.go
 //go:embed internal/app/app_bff.go internal/app/application.go internal/app/server.go internal/app/server_test.go
 //go:embed internal/app/web_bff.go
+//go:embed internal/bff/api_test.go internal/bootstrap/storage_test.go internal/config/api_test.go
+//go:embed internal/infra/apistate/memory_test.go internal/infra/storage/local_test.go internal/pkg/httpkit/guards_test.go
+//go:embed internal/config/api.go internal/bootstrap/api.go internal/bootstrap/providers/storage.go
+//go:embed internal/infra/apistate/memory.go internal/infra/redis/apistate.go internal/infra/storage/local.go
+//go:embed internal/pkg/httpkit/guards.go internal/pkg/httpkit/session.go
 //go:embed internal/bff/app_bff/dto/hello.go internal/bff/app_bff/dto/hello_messages.go
 //go:embed internal/bff/app_bff/handler/hello.go
 //go:embed internal/bff/app_bff/router/hello.go internal/bff/app_bff/router/router.go

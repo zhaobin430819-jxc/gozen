@@ -9,6 +9,8 @@ import (
 type CORS struct {
 	Enabled, Credentials bool
 	Origins              []string
+	// 根据本端实际组装的中间件决定额外请求头。
+	Idempotency, RateLimit bool `mapstructure:"-"`
 }
 
 func corsDefaults() map[string]any {

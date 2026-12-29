@@ -57,6 +57,13 @@ func Recovery(log *slog.Logger, w *response.Writer) gin.HandlerFunc {
 }
 
 func CORS(cfg config.CORS) gin.HandlerFunc {
+	allow, expose := "Content-Type, Authorization, X-Request-ID", "X-Request-ID"
+	if cfg.Idempotency {
+		allow += ", Idempotency-Key"
+	}
+	if cfg.RateLimit {
+		expose += ", Retry-After"
+	}
 	return func(c *gin.Context) {
 		origin := c.GetHeader("Origin")
 		c.Writer.Header().Add("Vary", "Origin")
@@ -64,13 +71,13 @@ func CORS(cfg config.CORS) gin.HandlerFunc {
 			return
 		}
 		c.Header("Access-Control-Allow-Origin", origin)
-		c.Header("Access-Control-Expose-Headers", "X-Request-ID")
+		c.Header("Access-Control-Expose-Headers", expose)
 		if cfg.Credentials {
 			c.Header("Access-Control-Allow-Credentials", "true")
 		}
 		if c.Request.Method == http.MethodOptions && c.GetHeader("Access-Control-Request-Method") != "" {
 			c.Header("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
-			c.Header("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Request-ID")
+			c.Header("Access-Control-Allow-Headers", allow)
 			c.AbortWithStatus(http.StatusNoContent)
 		}
 	}

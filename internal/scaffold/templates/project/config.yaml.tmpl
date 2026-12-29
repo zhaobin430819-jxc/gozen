@@ -12,3 +12,13 @@ mysql:
   enabled: false
 redis:
   enabled: false
+{{- if eq .Env "local"}}
+
+# v0.4.1 起支持以下可选能力。多副本共享请求状态时设置 driver 为 redis，启用对应实例并填写项目命名空间。
+# apiState: {driver: memory, instance: default, namespace: "", maxEntries: 10000}
+# session: {enabled: false, requireLogin: false, cookieName: "", secure: true, ttl: 30m}
+# rateLimit: {enabled: false, limit: 60, window: 1m}
+# idempotency: {enabled: false, requireKey: true, ttl: 5m}
+# 开启本地存储时环境名只使用小写字母、数字、下划线和连字符。
+# storage: {enabled: false, root: ../../run/objects, maxBytes: 8388608}
+{{- end}}

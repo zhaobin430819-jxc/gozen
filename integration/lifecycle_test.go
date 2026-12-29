@@ -217,8 +217,19 @@ func TestStandalone(t *testing.T) {
 	if err != nil || resp.StatusCode != 200 || !strings.Contains(string(data), `http_requests_total{method="GET",route="/api/web/v1/hello",status="200"} 1`) {
 		t.Fatal("指标不可用", err)
 	}
+	// 只在 Web 启用业务中间件，确认真实进程组装顺序和双端隔离。
+	web.env = append(web.env, "WEB_BFF_SESSION_ENABLED=true", "WEB_BFF_SESSION_REQUIRE_LOGIN=true",
+		"WEB_BFF_RATE_LIMIT_ENABLED=true", "WEB_BFF_RATE_LIMIT_LIMIT=1",
+		"WEB_BFF_STORAGE_ENABLED=true", "WEB_BFF_STORAGE_ROOT=objects")
 	web.run("restart", web.file, true)
+	web.probe("/api/web/v1/hello", 401)
+	web.probe("/api/web/v1/hello", 429)
 	web.probe("/healthz", 200)
+	web.probe("/readyz", 200)
+	if info, err := os.Stat(filepath.Join(filepath.Dir(web.file), "objects", "local", "web_bff")); err != nil || !info.IsDir() {
+		t.Fatal("文件存储未在本端配置目录下创建", err)
+	}
+	app.hello("POST", "/api/app/v1/hello", "{}", "你好，世界！")
 	for _, b := range []*instance{web, app} {
 		b.env = []string{"GIN_MODE=release"}
 		b.run("status", b.file, true)

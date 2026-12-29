@@ -13,6 +13,7 @@ type Dependencies struct {
 	Observers []gin.HandlerFunc
 	// API 只作用于业务路由组，可注入认证、权限、限流或幂等中间件。
 	API       []gin.HandlerFunc
+	Sessions  *httpkit.Sessions
 	Server    config.Server
 	CORS      config.CORS
 	Resources *Resources

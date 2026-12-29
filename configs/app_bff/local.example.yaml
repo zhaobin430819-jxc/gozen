@@ -103,6 +103,34 @@ redis:
     poolSize: 10
     timeout: 2s
 
+# 业务中间件仅作用于本端 API。多副本使用 redis 时须启用对应实例并设置项目命名空间。
+# 可通过 APP_BFF_RATE_LIMIT_ENABLED 和 APP_BFF_API_STATE_DRIVER 等环境变量覆盖。
+apiState:
+  driver: memory
+  instance: default
+  namespace: ""
+  maxEntries: 10000  # 内存满时拒绝新记录，不淘汰有效状态。
+session:
+  enabled: false
+  requireLogin: false  # 登录入口应允许覆盖已失效的凭据。
+  cookieName: ""  # 留空按项目、端和环境生成。自定义时各项目应使用不同名称。
+  secure: true
+  ttl: 30m
+rateLimit:
+  enabled: false
+  limit: 60
+  window: 1m
+idempotency:
+  enabled: false
+  requireKey: true
+  ttl: 5m  # 不得短于业务请求超时。
+
+# 仅供业务注入的私有小文件存储，路径相对配置文件，自动追加小写环境名和端名。
+storage:
+  enabled: false
+  root: ../../run/objects
+  maxBytes: 8388608
+
 cache:
   # auto 在启动时优先使用指定 Redis 实例，未启用时使用内存。
   # memory 仅使用内存，redis 仅使用 Redis，multi 使用本地内存和 Redis 两级缓存。

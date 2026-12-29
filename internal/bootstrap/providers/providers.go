@@ -8,11 +8,13 @@ import (
 	"gozen.com/framework/internal/infra/database"
 	"gozen.com/framework/internal/infra/httpclient"
 	"gozen.com/framework/internal/infra/redis"
+	"gozen.com/framework/internal/infra/storage"
 	"gozen.com/framework/internal/infra/telemetry"
 	"log/slog"
 )
 
 type Resources struct {
+	Storage    *storage.Local
 	db         map[string]*database.Database
 	redis      map[string]*redis.Client
 	Cache      *cache.Cache
@@ -83,6 +85,9 @@ func Plan(r *Resources, name string, c config.Config, log *slog.Logger) []*Unit 
 	plan := r.databases(c, log)
 	plan = append(plan, r.servers(c)...)
 	plan = append(plan, r.cache(c))
+	if c.Storage.Enabled {
+		plan = append(plan, r.storage(name, c))
+	}
 	plan = append(plan, r.httpClients(c, log)...)
 	if c.Telemetry.Tracing || c.Telemetry.MetricsAddr != "" {
 		plan = append(plan, r.telemetry(name, c, log))

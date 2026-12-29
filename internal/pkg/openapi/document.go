@@ -12,10 +12,34 @@ import (
 
 	"github.com/gin-gonic/gin"
 	files "github.com/swaggo/files/v2"
+	"gozen.com/framework/internal/config"
 )
 
 type object = map[string]any
-type Document struct{ paths map[string]object }
+type Document struct {
+	paths       map[string]object
+	cookie      string
+	session     config.Session
+	limited     bool
+	idempotency config.Idempotency
+}
+
+// ConfigureAPI 返回随业务中间件一起挂载的文档标记，Gin 子组会继承该标记。
+func (d *Document) ConfigureAPI(cookie string, session config.Session, limit config.RateLimit, idem config.Idempotency) gin.HandlerFunc {
+	d.cookie, d.session, d.limited, d.idempotency = cookie, session, limit.Enabled, idem
+	return apiGroup
+}
+
+// 只在文档开启时加入这个具名函数。同前缀的公开组不会继承业务组的标记。
+func apiGroup(*gin.Context) {}
+
+func isAPI(group *gin.RouterGroup) bool {
+	marker := reflect.ValueOf(apiGroup).Pointer()
+	return slices.ContainsFunc(group.Handlers, func(handler gin.HandlerFunc) bool {
+		return reflect.ValueOf(handler).Pointer() == marker
+	})
+}
+
 type Operation struct {
 	Group, Summary                    string
 	Path, Query, JSON, Form, Response any
@@ -60,6 +84,9 @@ func (d *Document) Handle(api *gin.RouterGroup, method, route string, h gin.Hand
 			params = append(params, object{"name": name, "in": part.in, "required": part.in == "path" || required[name], "schema": prop})
 		}
 	}
+	if isAPI(api) {
+		params = d.apiParameters(method, params, responses)
+	}
 	if len(params) > 0 {
 		spec["parameters"] = params
 	}
@@ -76,6 +103,31 @@ func (d *Document) Handle(api *gin.RouterGroup, method, route string, h gin.Hand
 		spec["requestBody"] = object{"required": true, "content": content}
 	}
 }
+
+func (d *Document) apiParameters(method string, params []object, responses object) []object {
+	addError := func(status, description string) {
+		if _, ok := responses[status]; !ok {
+			responses[status] = response(description, object{"nullable": true, "type": "object"})
+		}
+	}
+	if d.session.Enabled {
+		params = append(params, object{"in": "cookie", "name": d.cookie, "required": d.session.RequireLogin, "schema": object{"type": "string"}})
+		addError("401", "会话无效或已过期（40100）")
+	}
+	if d.limited {
+		addError("429", "请求过于频繁（42900）")
+	}
+	if d.idempotency.Applies(method) {
+		params = append(params, object{"in": "header", "name": "Idempotency-Key", "required": d.idempotency.RequireKey, "schema": object{"type": "string", "maxLength": 128}})
+		addError("400", "参数校验失败（40000）")
+		addError("409", "请勿重复提交（40900）")
+	}
+	if d.session.Enabled || d.limited || d.idempotency.Applies(method) {
+		addError("503", "服务暂不可用（50300）")
+	}
+	return params
+}
+
 func response(description string, data object) object {
 	body := object{"type": "object", "properties": object{"code": object{"type": "integer"}, "msg": object{"type": "string"}, "timestamp": object{"type": "integer", "format": "int64"}, "data": data}}
 	return object{"description": description, "content": object{"application/json": object{"schema": body}}}

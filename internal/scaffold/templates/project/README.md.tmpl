@@ -28,6 +28,12 @@ bin/admin_bff serve --env dev
 
 使用 `bin/web_bff config validate --env prod` 验证配置。后台运行可用 start、status、restart 和 stop，每次使用相同环境参数。
 
+## 可选业务能力
+
+参见各端 local.example.yaml。默认关闭会话、限流、幂等和本地存储。会话开启后，由业务认证成功的处理器调用 `deps.Sessions.Issue(c, subject)`，通过 `httpkit.Subject(c.Request.Context())` 读取身份，注销用 `deps.Sessions.Revoke(c)`。限流按客户端 IP、方法和路由模板计数。开启幂等后写请求默认必传 `Idempotency-Key`，有效期内重复提交返回 409，业务仍需保证数据唯一性。多副本将 `apiState.driver` 设为 redis 并配置实例与独立命名空间。通过 `deps.Resources.Storage` 注入私有文件存储，启用时使用小写环境名，生产使用持久化目录。
+
+默认会话 Cookie 名按项目、端和环境隔离。复用同一模块路径部署多个项目时，请设置不同的 `apiState.namespace` 或 `session.cookieName`。401 不会删除会话 Cookie。把登录入口注册在独立的公开组，验证身份后用新凭据覆盖失效 Cookie。通过 `h.Docs.Handle` 登记的路由只有在挂载 `deps.API` 的组及子组中才会自动声明业务中间件约束。幂等键只在确认写出 4xx 后释放，单独调用 `c.Status` 会保留占用至过期。
+
 ## 后台队列与定时任务
 
 `make build` 同时编译 worker，也可单独使用 `make build-worker`。Web、App 不会自动启动后台任务。以下命令使用独立 Redis，默认地址为 127.0.0.1:6379。可以通过 `WORKER_REDIS_ADDR` 和 `WORKER_REDIS_PASSWORD` 配置连接。投递和消费进程应使用相同的配置和队列命名空间。

@@ -1,5 +1,16 @@
 # GoZen 升级指南
 
+## 从 v0.4.0 升级至 v0.4.1
+
+本期增加[会话、限流、写请求幂等与文件存储](docs/api.md)。原有配置可以继续使用，四项默认关闭。未增加 Go 依赖、数据库迁移或默认业务路由，Worker、Cron 和队列配置保持不变。
+
+1. 备份 v0.4.0 的程序、配置和运行参数。执行 `make lint test-race test-standalone test-cli test-tools`，用 `make build build-cli VERSION=v0.4.1 BIN_DIR=bin/v0.4.1-upgrade` 在新目录构建并核对版本。旧的独立项目可在空目录用新版 CLI 生成同模块路径的项目，对照合并配置、组装、基础设施、HTTP 工具和测试，保留已有业务修改。
+2. 先保持旧配置，按端执行 `bin/v0.4.1-upgrade/web_bff config validate --env prod` 和对应的 App 命令。逐端替换程序，检查进程状态、`/healthz`、`/readyz` 和 Hello。使用 `make verify-release VERSION=v0.4.1` 可执行 Docker 隔离联调。
+3. 按需启用中间件，逐项核对客户端行为。将认证入口放在会话检查之外，允许携带失效 Cookie 的客户端重新登录。401 不会删除新会话。默认 Cookie 名包含项目摘要，同域多项目设置不同的 `apiState.namespace` 或 `session.cookieName`。试用过 v0.4.1 初版的客户端默认需要重新登录。启用幂等时，写请求默认必传 `Idempotency-Key`。确认客户端处理 400、401、409、429 和 503。多副本配置支持 Lua 的命名 Redis 并分配独立的 `apiState.namespace`，核对各副本策略一致。单进程内存状态会随进程退出而丢失。
+4. 启用本地存储前配置专属持久化目录和服务进程权限，确认环境名使用小写且与磁盘目录大小写一致。目录冲突时先备份、核对归属，再离线迁移。离线校验只验证配置值，启动时才打开目录。业务按需注入适配器，单独验证写入、读回和删除。现有容器部署需要配置可写卷。
+
+**回退**　先停止依赖新能力的写入，核对未决操作和业务唯一约束。若受保护的接口依赖新增中间件，先恢复等效的业务访问控制。保留文件目录与 Redis 状态，恢复 v0.4.0 程序、原配置和环境变量。旧版严格校验 YAML，须移除 `apiState`、`session`、`rateLimit`、`idempotency` 和 `storage` 新配置块，即使关闭开关也应移除。逐端复查状态、双探针和业务访问权限。无需回滚数据库。
+
 ## 从 v0.3.1 升级至 v0.4.0
 
 本期增加可独立部署的 [Worker、Cron 与 Redis 队列](docs/worker.md)，新增 Go 模块 `github.com/robfig/cron/v3 v3.0.1`。原有 Web、App 的 HTTP 契约、配置、环境变量、Provider 和数据库结构保持不变。仅运行 BFF 时无需配置队列。
