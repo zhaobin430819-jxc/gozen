@@ -12,17 +12,18 @@ import (
 // TestUpgradeRollback 复用旧版生产配置及运行目录，逐端验证替换和回退。
 func TestUpgradeRollback(t *testing.T) {
 	work := os.Getenv("GOZEN_UPGRADE_DIR")
-	if work == "" {
+	baseVersion := os.Getenv("GOZEN_BASE_VERSION")
+	if work == "" || baseVersion == "" {
 		t.Fatal("请通过 make test-upgrade 运行")
 	}
 	for _, name := range []string{"web_bff", "app_bff"} {
 		t.Run(name, func(t *testing.T) {
 			prefix := strings.ToUpper(name)
 			dir := t.TempDir()
-			b := &instance{t: t, addr: address(t), file: filepath.Join(work, "old", "configs", name, "prod.yaml"), log: filepath.Join(dir, name+".log")}
+			b := &instance{t: t, addr: address(t), file: filepath.Join(work, baseVersion, "old", "configs", name, "prod.yaml"), log: filepath.Join(dir, name+".log")}
 			b.env = []string{"GIN_MODE=release", prefix + "_MYSQL_ENABLED=false", prefix + "_REDIS_ENABLED=false", prefix + "_SERVER_ADDR=" + b.addr, prefix + "_RUNTIME_RUN_DIR=" + dir, prefix + "_RUNTIME_LOG_FILE=" + b.log, prefix + "_RUNTIME_PID_FILE=" + filepath.Join(dir, name+".pid")}
 			type build struct{ bin, version, commit string }
-			base := build{"old/bin", "v0.4.2", os.Getenv("GOZEN_BASE_COMMIT")}
+			base := build{filepath.Join(baseVersion, "old", "bin"), baseVersion, os.Getenv("GOZEN_BASE_COMMIT")}
 			candidate := build{"new", os.Getenv("VERSION"), os.Getenv("COMMIT")}
 			for _, step := range []build{base, candidate, base} {
 				t.Run(step.version, func(t *testing.T) {
