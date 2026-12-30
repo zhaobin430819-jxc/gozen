@@ -1,5 +1,9 @@
 # GoZen 更新记录
 
+## 未发布
+
+- 新增 [ip2region 公共包](internal/pkg/ip2region/README.md)，可离线查询 IPv4 和 IPv6 的归属地。框架和 CLI 创建的新项目均可运行 `make update-ip2region` 下载并校验两份官方 xdb 数据，现有端无需修改配置。
+
 ## v1.1.0
 
 2026 年 12 月 30 日[正式发布](https://github.com/zhaobin430819-jxc/gozen/releases/tag/v1.1.0)。[PR #2](https://github.com/zhaobin430819-jxc/gozen/pull/2) 合并到 `main` 后，在合并提交 [`fa84456`](https://github.com/zhaobin430819-jxc/gozen/commit/fa84456a5caf4364dcbdf4b7990600337a8d010b) 上创建附注标签 `v1.1.0`。本次升级无需数据库迁移，详见[升级指南](UPGRADE.md)。

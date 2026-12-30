@@ -6,6 +6,7 @@ import "embed"
 // 只嵌入逐项审核的文件。新增框架源码时同步更新清单，禁止用目录或通配符收集本地文件。
 //
 //go:embed go.mod go.sum .gitignore AGENTS.md tools/modelgen/main.go tools/modelgen/module.go tools/modelgen/module_test.go tools/modelgen/repository.go.tmpl
+//go:embed tools/ip2region/main.go tools/ip2region/main_test.go
 //go:embed internal/pkg/codegen/name.go internal/pkg/codegen/lock.go
 //go:embed internal/bff/middleware/doc.go internal/bff/web_bff/middleware/doc.go internal/bff/app_bff/middleware/doc.go
 //go:embed cmd/app_bff/command/root.go
@@ -72,6 +73,9 @@ import "embed"
 //go:embed internal/pkg/httpkit/limits_test.go internal/pkg/httpkit/middleware.go internal/pkg/httpkit/router.go
 //go:embed internal/pkg/httpkit/router_test.go
 //go:embed internal/pkg/i18n/locale.go
+//go:embed internal/pkg/ip2region/ip2region.go internal/pkg/ip2region/ip2region_test.go internal/pkg/ip2region/README.md
+//go:embed internal/pkg/ip2region/data/ip2region_v4.xdb internal/pkg/ip2region/data/ip2region_v6.xdb
+//go:embed internal/pkg/ip2region/data/LICENSE.md internal/pkg/ip2region/data/SHA256SUMS
 //go:embed internal/pkg/openapi/document.go internal/pkg/openapi/document_test.go internal/pkg/openapi/schema.go
 //go:embed internal/pkg/pagination/page.go internal/pkg/pagination/page_test.go
 //go:embed internal/pkg/process/lock.go internal/pkg/process/start.go

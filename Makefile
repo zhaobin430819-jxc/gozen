@@ -53,6 +53,10 @@ CONFIG_ENV ?= dev
 gen-model:
 	go run ./tools/modelgen -database "$(DATABASE)" -app "$(BFF)" -env "$(CONFIG_ENV)" -tables "$(TABLES)" -config "$(CONFIG_FILE)"$(if $(MODULE), -module "$(MODULE)")
 
+.PHONY: update-ip2region
+update-ip2region:
+	go run ./tools/ip2region
+
 .PHONY: verify-release
 verify-release test-upgrade package: export VERSION := $(VERSION)
 verify-release test-upgrade package: export COMMIT := $(COMMIT)

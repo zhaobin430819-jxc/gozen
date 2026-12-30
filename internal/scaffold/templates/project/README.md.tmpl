@@ -42,6 +42,10 @@ go test ./internal/module/order/...
 
 输出位于 `internal/module/order/{model,query,repository}`。使用 `repository.NewOrderRepository(db)` 注入数据库，事务内传入回调上下文。无主键表只生成新增和列表方法。固定生成表清单，手写扩展放在独立文件中。省略 MODULE 时仅在 `internal/generated/<实例名>` 生成模型和查询。
 
+## IP 归属地查询
+
+导入 `{{.}}/internal/pkg/ip2region`，调用 `ip2region.Lookup(ip)` 即可离线查询 IPv4 和 IPv6。运行 `make update-ip2region` 下载并校验官方数据，重新构建后生效。参阅[返回字段与数据更新](internal/pkg/ip2region/README.md)。
+
 ## 配置与运行
 
 各端按 `configs/<端名>` 分开配置。仅 dev 默认开启文档，MySQL 和 Redis 默认关闭。使用 local 环境前复制 local.example.yaml 为 local.yaml。可用端名大写前缀的环境变量覆盖配置，例如 `WEB_BFF_SERVER_ADDR`。凭据使用环境变量注入，切勿提交到仓库。生产部署前检查认证、监听地址和日志目录。

@@ -20,6 +20,7 @@ GoZen v1.1.0 于 2026 年 12 月 30 日发布。[四平台发布包](https://git
 | --- | --- |
 | 从空目录创建独立项目、业务模块和新 BFF | [GoZen CLI](docs/cli.md) |
 | 配置 Session、限流、幂等和私有文件存储 | [可选业务能力](docs/api.md) |
+| 用 `ip2region.Lookup(ip)` 离线查询归属地，执行 `make update-ip2region` 更新双栈数据库 | [IP 归属地查询与数据更新](internal/pkg/ip2region/README.md) |
 | 投递、消费、定时执行与取消后台任务 | [Worker 与 Cron](docs/worker.md) |
 | 启动双端、理解架构、按示例新增接口或业务模块 | [开发手册](docs/development.md) |
 | 统一目录、接口、配置、组件与测试约定 | [开发规范与评审清单](docs/standards.md) |
