@@ -3,6 +3,7 @@ package worker
 
 import (
 	"fmt"
+	"maps"
 	"net"
 	"regexp"
 	"strconv"
@@ -12,7 +13,8 @@ import (
 )
 
 type Config struct {
-	Redis struct {
+	Banner config.Banner
+	Redis  struct {
 		Addr, Username string
 		DB             int
 	}
@@ -33,12 +35,14 @@ var identifier = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$`)
 // LoadConfig 只读取任务相关配置。Redis 密码由命令入口单独从环境变量注入。
 func LoadConfig(file string) (Config, error) {
 	var c Config
-	err := config.LoadFile(file, &c, config.FileOptions{EnvPrefix: "WORKER", Defaults: map[string]any{
+	defaults := map[string]any{
 		"redis.addr": "127.0.0.1:6379", "redis.username": "", "redis.db": 0,
 		"namespace": "", "concurrency": 4, "maxAttempts": 3,
 		"pollInterval": "200ms", "taskTimeout": "30s", "lease": "15s",
 		"retryDelay": "1s", "retention": "24h", "drainTimeout": "30s",
-	}})
+	}
+	maps.Copy(defaults, config.BannerDefaults())
+	err := config.LoadFile(file, &c, config.FileOptions{EnvPrefix: "WORKER", Defaults: defaults})
 	return c, err
 }
 

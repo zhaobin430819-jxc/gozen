@@ -18,9 +18,9 @@ APP_BFF_IDEMPOTENCY_ENABLED=true bin/v0.4.1-demo/app_bff serve --env dev
 ```sh
 for i in 1 2 3; do
   curl -i -H 'Content-Type: application/json' -H 'Idempotency-Key: demo-1' \
-    -d '{"name":"Ada","lang":"en"}' http://127.0.0.1:8181/api/app/v1/hello
+    -d '{"name":"Ada","lang":"en"}' http://127.0.0.1:18081/api/app/v1/hello
 done
-curl -i http://127.0.0.1:8181/readyz
+curl -i http://127.0.0.1:18081/readyz
 ```
 
 ## 配置与装配顺序

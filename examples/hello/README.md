@@ -32,7 +32,7 @@ curl -sS 'http://127.0.0.1:8180/api/web/v1/hello?name=Ada&lang=en'
 ### App 请求体
 
 ```sh
-curl -sS http://127.0.0.1:8181/api/app/v1/hello \
+curl -sS http://127.0.0.1:18081/api/app/v1/hello \
   -H 'Content-Type: application/json' \
   -d '{"name":"小明","lang":"zh"}'
 ```

@@ -70,5 +70,28 @@
 | B12 | P1 | v1.0.0-rc.1 明确[源码发行、支持平台、兼容范围和弃用规则](compatibility.md)。继续使用独立 CLI 和项目骨架。v1.0.0 将解包后的 CLI 洁净安装验证纳入 CI |
 | B13 | P2 | v1.0.0-rc.1 增加[预约样例](../examples/booking/README.md)、[基准测量](benchmarks.md)、[双端升级回退](../integration/upgrade_test.go)和[持续检查](../.github/workflows/ci.yml)。v1.0.0 增加双基线升降级与[归档验收](../integration/package.sh)，远端工件按标签复验 |
 | B14 | P3 | PostgreSQL、SQLite、服务发现、RPC、分布式组件管理和其他消息中间件按实际使用场景评估。暂无确定版本 |
+| B15 | P2 | v1.1.0 发布分支已支持[按业务模块生成模型和仓储代码](#b15) |
+| B16 | P2 | v1.1.0 发布分支已支持[公用与端内中间件生成](#b16) |
 
 更新清单时保留编号。完成一项需要记录对应版本、测试位置、验证环境和仍适用的限制，再同步[版本路线图](roadmap.md)。
+
+### B15
+
+**按业务模块生成模型和仓储代码**　使用 `make gen-model MODULE=user TABLES=users,user_roles`。沿用现有服务、环境和数据库实例参数，`MODULE` 指定目标业务模块。
+
+- **输出**　在 `internal/module/user/` 下分别生成 `model/`、`query/` 和 `repository/`。仓储按表提供新增、按主键查询、列表查询、按主键更新和删除方法，沿用项目的上下文与事务约定。
+- **兼容**　省略 `MODULE` 时仍只在 `internal/generated/<实例名>/` 生成 Model 和 Query。重复生成仅更新生成文件，保留手写仓储代码。
+- **验收**　在框架和脚手架生成的项目中验证多表生成、目录与导入路径、重复生成和旧命令兼容性。编译生成代码并用 MySQL 验证增删改查和事务回滚。覆盖复合主键与无主键表，禁止生成无条件更新或删除操作。
+
+**本地证据**　macOS arm64、Go 1.27.5、隔离 MySQL 8.4.4 通过[双项目生成测试](../integration/modelgen_test.go)与[仓储验证](../integration/testdata/modelgen/repository_test.go.tmpl)。另有[同名手写文件和目录链接检查](../tools/modelgen/module_test.go)。无主键表只生成新增和列表。每次生成重建所选表的查询入口，不清理旧文件。
+
+### B16
+
+**公用与端内中间件生成**　为跨端复用和单端定制的业务中间件提供独立目录。保留 `internal/pkg/httpkit` 中已有的请求 ID、访问日志、异常恢复等框架中间件。
+
+1. **独立创建命令**　使用 `gozen middleware audit --shared` 在 `internal/bff/middleware/` 生成公用中间件，用 `gozen middleware audit --bff admin` 在 `internal/bff/admin_bff/middleware/` 生成端内中间件。按需补齐目录，生成可编译的 Gin 中间件模板，由业务在路由中显式注册。
+2. **创建 BFF 时初始化目录**　执行 `gozen bff admin` 或带 `--module` 的命令时，自动建立端内中间件目录，并在公用目录缺失时补齐。新项目的默认 BFF 采用相同布局，目录内提供包说明文件，便于 Git 跟踪。
+
+**验收条件**　在新旧项目中验证两种生成范围。两个 BFF 可复用同一公用中间件，端内中间件只在指定端注册后生效。新增 BFF 保留已有公用代码，重复生成同名文件时提示冲突且不覆盖。生成项目通过编译和路由测试。
+
+**本地证据**　macOS arm64、Go 1.27.5 通过[脚手架测试](../internal/scaffold/scaffold_test.go)、[独立项目 HTTP 验证](../integration/scaffold_test.go)与[旧项目升级回退](../integration/upgrade.sh)。模板默认放行，作用域取决于路由中的显式注册。

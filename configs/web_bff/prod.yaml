@@ -1,6 +1,9 @@
 # 生产环境。通过 WEB_BFF_MYSQL_DSN 和 WEB_BFF_REDIS_PASSWORD 注入凭据。
 includes: [../shared/runtime.prod.yaml]
 env: prod
+# 启动横幅内容见项目根目录的 banner.txt。
+banner:
+  enabled: false
 server:
   addr: "127.0.0.1:8380"
   prefix: /api/web/v1

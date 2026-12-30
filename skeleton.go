@@ -5,7 +5,9 @@ import "embed"
 
 // 只嵌入逐项审核的文件。新增框架源码时同步更新清单，禁止用目录或通配符收集本地文件。
 //
-//go:embed go.mod go.sum .gitignore AGENTS.md tools/modelgen/main.go
+//go:embed go.mod go.sum .gitignore AGENTS.md tools/modelgen/main.go tools/modelgen/module.go tools/modelgen/module_test.go tools/modelgen/repository.go.tmpl
+//go:embed internal/pkg/codegen/name.go internal/pkg/codegen/lock.go
+//go:embed internal/bff/middleware/doc.go internal/bff/web_bff/middleware/doc.go internal/bff/app_bff/middleware/doc.go
 //go:embed cmd/app_bff/command/root.go
 //go:embed cmd/app_bff/main.go
 //go:embed cmd/web_bff/command/root.go
@@ -36,6 +38,7 @@ import "embed"
 //go:embed internal/bootstrap/providers/cache.go internal/bootstrap/providers/httpclient.go
 //go:embed internal/bootstrap/providers/mysql.go internal/bootstrap/providers/providers.go
 //go:embed internal/bootstrap/providers/redis.go internal/bootstrap/providers/telemetry.go
+//go:embed internal/config/banner.go
 //go:embed internal/config/cache.go internal/config/config.go internal/config/config_test.go internal/config/cors.go
 //go:embed internal/config/docs.go internal/config/expand.go internal/config/expand_test.go internal/config/files.go
 //go:embed internal/config/files_test.go internal/config/health.go internal/config/httpclient.go
@@ -61,6 +64,7 @@ import "embed"
 //go:embed internal/module/hello/repository/builtin.go
 //go:embed internal/module/hello/service/hello.go internal/module/hello/service/hello_test.go
 //go:embed internal/pkg/appcli/root.go internal/pkg/appcli/root_test.go
+//go:embed internal/pkg/banner/banner.go internal/pkg/banner/banner_test.go
 //go:embed internal/pkg/bffname/name.go
 //go:embed internal/pkg/buildinfo/version.go
 //go:embed internal/pkg/clock/clock.go

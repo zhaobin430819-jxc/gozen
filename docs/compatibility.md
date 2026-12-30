@@ -16,13 +16,13 @@ bin/gozen init example.com/shop --dir ../shop
 
 目标平台为 Linux、macOS 的 amd64 和 arm64。源码构建及生成项目要求 Go 1.27.5、Make、Unix shell 和可用的模块依赖，竞态测试需要 CGO 和 C 工具链。Windows、其他架构及第三方 CGO 扩展不在本次验证范围。框架的四平台分发构建关闭 CGO。Docker Compose 用于隔离联调。
 
-CI 对版本标签使用标签名，对 release/v 开头的发布分支及其 PR 使用分支中的版本号，其他分支使用 dev。所有构建传入实际检出的提交 SHA。升级演练、运行器本机平台的分发程序及 Docker 联调均核对版本和提交。升级基线从 v0.4.2 和 v1.0.0-rc.1 标签分别构建。
+CI 对版本标签使用标签名，对 release/v 开头的发布分支及其 PR 使用分支中的版本号，其他分支使用 dev。所有构建传入实际检出的提交 SHA。升级演练、运行器本机平台的分发程序及 Docker 联调均核对版本和提交。v1.1.0 发布分支的升级基线从 v0.4.2、v1.0.0-rc.1 和 v1.0.0 标签分别构建。
 
 标签工作流全部检查通过后，在对应 Actions 运行中提供 `gozen-<标签>` 工件。下载解包后得到基准记录和 `gozen.tar.gz`。Actions 工件有保留期限，长期可从标签源码构建。解压到空目录，先核对来源和对应的提交，再用已信任的 CLI 执行 `gozen verify <版本目录>`，检查 SHA256SUMS 和文件集合，最后执行本机平台的四个程序的 `version`。校验和用于发现内容变化，不能替代来源认证。配置文件由部署方提供。
 
 ## 发布包验收
 
-在干净的版本标签检出目录中执行以下命令。使用独立输出目录，保留已有的构建结果。
+`make package` 仅打包 Web、App、Worker 和 gozen，避免开发过程中新增的业务端进入框架归档。`make dist` 仍默认构建项目中的全部命令。在干净的版本标签检出目录中执行以下命令。使用独立输出目录，保留已有的构建结果。
 
 ```sh
 version=$(git describe --tags --exact-match HEAD)

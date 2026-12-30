@@ -71,6 +71,23 @@ func command() *cobra.Command {
 	}
 	bff.Flags().StringVar(&module, "module", "hello", "接入由 gozen module 生成的模块，默认使用 hello")
 	bff.Flags().IntVar(&port, "port", 0, "开发端口，默认从 8182 开始选择不冲突的端口")
-	root.AddCommand(create, business, bff, version, devCommand(&dir), buildCommand(&dir), verifyCommand(&dir))
+	var shared bool
+	var target string
+	middleware := &cobra.Command{
+		Use: "middleware <名称>", Short: "生成公用或端内 Gin 业务中间件",
+		Example: "  gozen middleware audit --shared\n  gozen middleware audit --bff admin", Args: cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			file, err := scaffold.Middleware(dir, args[0], shared, target)
+			if err != nil {
+				return err
+			}
+			fmt.Fprintf(cmd.OutOrStdout(), "已创建 %s。请在需要的业务路由组中显式注册。\n", file)
+			return nil
+		},
+	}
+	middleware.Flags().BoolVar(&shared, "shared", false, "供多个 BFF 复用")
+	middleware.Flags().StringVar(&target, "bff", "", "指定已有端，例如 admin 或 admin_bff")
+	middleware.MarkFlagsMutuallyExclusive("shared", "bff")
+	root.AddCommand(create, business, bff, middleware, version, devCommand(&dir), buildCommand(&dir), verifyCommand(&dir))
 	return root
 }

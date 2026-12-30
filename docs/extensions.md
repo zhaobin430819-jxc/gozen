@@ -2,7 +2,7 @@
 
 ## 开发环境快速体验
 
-项目根目录执行以下命令。开发配置启用了 OpenAPI，未指定 `docs.enabled` 时默认关闭。查看 [Swagger UI](http://127.0.0.1:8180/docs)，或将 [OpenAPI 3.0.3 文档](http://127.0.0.1:8180/openapi.json) 导入 Apifox。App 使用端口 8181。文档和静态资源由本地服务提供，无需 CDN。
+项目根目录执行以下命令。开发配置启用了 OpenAPI，未指定 `docs.enabled` 时默认关闭。查看 [Swagger UI](http://127.0.0.1:8180/docs)，或将 [OpenAPI 3.0.3 文档](http://127.0.0.1:8180/openapi.json) 导入 Apifox。App 使用端口 18081。文档和静态资源由本地服务提供，无需 CDN。
 
 ```sh
 WEB_BFF_MYSQL_ENABLED=false WEB_BFF_REDIS_ENABLED=false go run ./cmd/web_bff serve --env dev
@@ -172,7 +172,34 @@ make gen-model BFF=web_bff CONFIG_ENV=dev DATABASE=orders TABLES=orders,order_it
 go test ./internal/generated/orders/...
 ```
 
-输出目录为 internal/generated/实例名/model 和 query。重复运行会覆盖同名生成文件，并按本次表列表重建查询入口，旧表文件不会自动删除。请固定生成范围，手写代码保留在其他目录。生成物只由数据访问适配器使用，业务 DTO 和领域模型独立维护。
+未指定 `MODULE` 时，输出目录为 internal/generated/实例名/model 和 query。重复运行会覆盖同名生成文件，并按本次表列表重建查询入口，旧表文件不会自动删除。请固定生成范围，手写代码保留在其他目录。生成物只由数据访问适配器使用，业务 DTO 和领域模型独立维护。
+
+### 模块仓储
+
+`make gen-model MODULE=user TABLES=users,user_roles` 从现有 MySQL 表生成模块内的代码。可继续使用 `BFF`、`CONFIG_ENV`、`CONFIG_FILE` 和 `DATABASE`。示例中 `users.id` 为自增主键，`user_roles` 以 `user_id`、`role_id` 为复合主键。
+
+| 位置 | 用途 |
+| --- | --- |
+| `internal/module/user/model` | 持久化类型 `UserRow`、`UserRoleRow`，与领域模型 `User` 共存 |
+| `internal/module/user/query` | GORM Gen 类型化查询。按调用上下文使用 `query.Use(db.Session(ctx))` |
+| `internal/module/user/repository` | `NewUserRepository(db)`、`NewUserRoleRepository(db)`，注入同一 `*database.Database` |
+
+```go
+users := repository.NewUserRepository(db)
+roles := repository.NewUserRoleRepository(db)
+err := db.WithinTransaction(ctx, func(txCtx context.Context) error {
+    row := model.UserRow{Name: "小林"}
+    if err := users.Create(txCtx, &row); err != nil {
+        return err
+    }
+    return roles.Create(txCtx, &model.UserRoleRow{UserID: row.ID, RoleID: 1})
+})
+```
+
+- 每次调用从传入上下文和 `QueryTimeout` 派生时限，复用该实例的事务。列表 `List(ctx, pagination.Query{})` 返回含总数的分页结果，有主键时按全部主键列升序排列。
+- `FindByKey(ctx, repository.UserKey{ID: id})` 返回记录、是否命中和错误。`UpdateByKey(ctx, key, map[string]any{"name": ""})` 和 `DeleteByKey(ctx, key)` 返回受影响行数和错误。更新只接受非空的非主键列名映射。业务层应明确选择允许修改的字段。
+- 复合键使用 `repository.UserRoleKey{UserID: uid, RoleID: rid}`。所有分量都参与匹配，未赋值的分量用对应零值。无显式主键的表只提供 `Create` 和 `List`，分页顺序没有保证。
+- 模块名沿用 `gozen module` 规则。每个模块固定一个数据源和一组表，重跑会按本次表清单重建 `query/gen.go`。未选中表的旧文件不会自动删除。扩展逻辑放在单独的手写文件中，保留生成标记的文件会被替换。遇到同路径手写文件时整批拒绝写入。
 
 ## 生命周期与出站请求
 

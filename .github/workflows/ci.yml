@@ -29,7 +29,7 @@ jobs:
         run: make lint test-race build
       - name: 独立命令、空目录项目生成和第三端启动
         run: make build-cli test-cli
-      - name: 从 v0.4.2 和 RC1 升级并回退
+      - name: 从 v0.4.2、RC1 和 v1.0.0 升级并回退
         run: make test-upgrade
       - name: 记录双端性能基线
         shell: bash

@@ -1,5 +1,10 @@
 # 从配置文件所在目录解析运行路径，各端和环境独立管理进程。
 env: {{.Env}}
+{{- if .SupportsBanner}}
+# 启动横幅内容见项目根目录的 banner.txt。
+banner:
+  enabled: {{or (eq .Env "dev") (eq .Env "local")}}
+{{- end}}
 server:
   addr: "127.0.0.1:{{.Port}}"
   prefix: /api/{{.Short}}/v1

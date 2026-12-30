@@ -51,6 +51,7 @@ func TestInvalidConfig(t *testing.T) {
 	}
 	t.Setenv("WEB_BFF_MYSQL_DSN", "tcp(localhost:3306)/sample")
 	for _, body := range []string{
+		"banner: {enabled: invalid}", "banner: {text: unsupported}",
 		"unknown: {source: invalid}",
 		"mysql: {dsn: test-secret}", "redis: {password: test-secret}",
 		"server: {shutdownTimeout: 0s}", "mysql: {maxOpen: -1}", "server: {typo: 10}",
@@ -61,6 +62,28 @@ func TestInvalidConfig(t *testing.T) {
 			t.Errorf("invalid input %s: %v", body, err)
 		}
 	}
+}
+
+func TestBannerConfig(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "dev.yaml")
+	t.Setenv("APP_BFF_MYSQL_ENABLED", "false")
+	t.Setenv("APP_BFF_REDIS_ENABLED", "false")
+	t.Setenv("APP_BFF_BANNER_ENABLED", "")
+	check := func(want bool) {
+		t.Helper()
+		c, err := Load("app_bff", Options{File: path})
+		if err != nil || c.Banner.Enabled != want {
+			t.Fatalf("banner.enabled 应为 %t，得到 %t，错误 %v", want, c.Banner.Enabled, err)
+		}
+	}
+	write(t, path, "{}")
+	check(true)
+	write(t, filepath.Join(dir, "shared.yaml"), "banner: {enabled: false}")
+	write(t, path, "includes: [shared.yaml]")
+	check(false)
+	t.Setenv("APP_BFF_BANNER_ENABLED", "true")
+	check(true)
 }
 
 func TestEnvironmentFiles(t *testing.T) {
@@ -92,13 +115,20 @@ func TestEnvironmentFiles(t *testing.T) {
 				t.Fatalf("配置选择错误，得到 %s (%s)，期望 %s", c.File, c.Env, want)
 			}
 			dir := filepath.Join(root, "run", name, env)
-			if c.Runtime.PIDFile != filepath.Join(dir, name+".pid") || c.Runtime.LogFile != filepath.Join(dir, name+".log") {
+			if c.Runtime.RunDir != dir || c.Runtime.PIDFile != filepath.Join(dir, name+".pid") || c.Runtime.LogFile != filepath.Join(dir, name+".log") {
 				t.Fatalf("%s 的运行目录不匹配", c.File)
 			}
 			if other, ok := addresses[c.Server.Addr]; ok {
 				t.Fatalf("%s 和 %s 使用相同监听地址", c.File, other)
 			}
 			addresses[c.Server.Addr] = c.File
+			// 显式选择文件时，检查 YAML 自身的环境名，避免被参数或环境变量掩盖。
+			t.Setenv(prefix+"ENV", "")
+			fromFile, err := Load(name, Options{File: want})
+			if err != nil || fromFile.Env != env {
+				t.Fatalf("%s 声明的环境应为 %s，得到 %s，错误 %v", want, env, fromFile.Env, err)
+			}
+			t.Setenv(prefix+"ENV", "test")
 		}
 	}
 }

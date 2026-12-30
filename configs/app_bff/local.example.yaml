@@ -3,6 +3,10 @@
 includes: []
 env: local
 
+# 启动横幅内容见项目根目录的 banner.txt。
+banner:
+  enabled: true
+
 # HTTP 服务。探针 /healthz 和 /readyz 不受业务前缀影响。
 server:
   addr: "127.0.0.1:8081"

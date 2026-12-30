@@ -12,6 +12,7 @@ import (
 	"github.com/spf13/cobra"
 	"gozen.com/framework/internal/app"
 	"gozen.com/framework/internal/config"
+	"gozen.com/framework/internal/pkg/banner"
 	"gozen.com/framework/internal/pkg/buildinfo"
 	"gozen.com/framework/internal/pkg/process"
 )
@@ -63,7 +64,7 @@ func New(name string, factory Factory) *cobra.Command {
 			ctx := cmd.Context()
 			switch action {
 			case "serve":
-				return serve(ctx, a, m)
+				return serve(cmd, a, m)
 			case "status":
 				pid, err := m.PID()
 				if err != nil {
@@ -92,6 +93,12 @@ func New(name string, factory Factory) *cobra.Command {
 			if err != nil {
 				return err
 			}
+			// 后台启动只在交互终端显示横幅，保留脚本读取的 PID 输出。
+			if out, ok := cmd.ErrOrStderr().(*os.File); ok {
+				if info, err := out.Stat(); err == nil && info.Mode()&os.ModeCharDevice != 0 {
+					banner.Print(out, c.Banner, name, c.Env)
+				}
+			}
 			fmt.Fprintf(cmd.OutOrStdout(), "%s running pid=%d\n", name, pid)
 			return nil
 		}
@@ -100,13 +107,16 @@ func New(name string, factory Factory) *cobra.Command {
 	return root
 }
 
-func serve(ctx context.Context, a *app.Application, m *process.Manager) (err error) {
+func serve(cmd *cobra.Command, a *app.Application, m *process.Manager) (err error) {
 	release, err := m.Acquire()
 	if err != nil {
 		return err
 	}
 	defer func() { err = errors.Join(err, release()) }()
-	return a.Serve(ctx, process.NotifyListening)
+	if !process.IsBackgroundChild() {
+		banner.Print(cmd.ErrOrStderr(), a.Config.Banner, cmd.Parent().Name(), a.Config.Env)
+	}
+	return a.Serve(cmd.Context(), process.NotifyListening)
 }
 
 func Execute(root *cobra.Command) int {

@@ -138,6 +138,8 @@ func testModelCommand(t *testing.T, project string) {
 		want string
 	}{
 		{nil, `go run ./tools/modelgen -database "default" -app "web_bff" -env "dev" -tables "" -config ""`},
+		{[]string{"MODULE=user", "TABLES=users,user_roles"},
+			`go run ./tools/modelgen -database "default" -app "web_bff" -env "dev" -tables "users,user_roles" -config "" -module "user"`},
 		{[]string{"DATABASE=orders", "BFF=admin_bff", "CONFIG_ENV=test", "TABLES=orders,items", "CONFIG_FILE=configs/admin_bff/test.yaml"},
 			`go run ./tools/modelgen -database "orders" -app "admin_bff" -env "test" -tables "orders,items" -config "configs/admin_bff/test.yaml"`},
 	} {
@@ -147,5 +149,34 @@ func testModelCommand(t *testing.T, project string) {
 		if out, err := cmd.CombinedOutput(); err != nil || strings.TrimSpace(string(out)) != tc.want {
 			t.Fatalf("模型生成命令不符，期望 %s，得到 %s，错误 %v", tc.want, out, err)
 		}
+	}
+}
+
+// 在临时项目模拟业务显式注册，两个端共享一个中间件，只有管理端再挂载本端中间件。
+func registerTestMiddleware(t *testing.T, project string) {
+	t.Helper()
+	replace := func(file, old, next string) {
+		t.Helper()
+		path := filepath.Join(project, "internal/bff", file)
+		src, err := os.ReadFile(path)
+		if err != nil || bytes.Count(src, []byte(old)) != 1 {
+			t.Fatalf("无法定位 %s 的 %q: %v", file, old, err)
+		}
+		if err := os.WriteFile(path, bytes.Replace(src, []byte(old), []byte(next), 1), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	replace("middleware/audit.go", "c.Next()", "c.Header(\"X-Shared\", \"1\")\n\t\tc.Next()")
+	replace("admin_bff/middleware/audit.go", "c.Next()", "c.Header(\"X-Local\", \"1\")\n\t\tc.Next()")
+	for _, name := range []string{"web_bff", "admin_bff"} {
+		file := name + "/router/router.go"
+		imports := `shared "example.com/shop/v2/internal/bff/middleware"`
+		handlers := "shared.Audit()"
+		if name == "admin_bff" {
+			imports = `local "example.com/shop/v2/internal/bff/admin_bff/middleware"` + "\n\t" + imports
+			handlers += ", local.Audit()"
+		}
+		replace(file, "import (", "import (\n\t"+imports)
+		replace(file, "api.Use(deps.API...)", "api.Use(deps.API...)\n\tapi.Use("+handlers+")")
 	}
 }

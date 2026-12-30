@@ -7,7 +7,7 @@ v0.3.0 采用独立项目骨架。CLI 内嵌框架源码、测试和模板，生
 在框架仓库根目录执行以下命令。准备 Go 1.27.5、Make 和 Unix 运行环境。目标目录可不存在，已存在时必须为空。示例使用仓库的同级目录，避免将两个项目混在一起。
 
 ```sh
-make build-cli VERSION=v1.0.0
+make build-cli VERSION=v1.1.0
 gozen="$PWD/bin/gozen"
 "$gozen" version
 "$gozen" init example.com/shop --dir ../shop
@@ -57,17 +57,17 @@ WEB_BFF_MYSQL_ENABLED=false WEB_BFF_REDIS_ENABLED=false make dev BFF=web_bff
 在原框架仓库中执行以下命令。新项目可将新版 gozen 放入 PATH，或给 Make 传入 `GOZEN=/绝对路径/gozen`。已有 v0.3.0 项目可直接调用新版 CLI，无需重新生成源码。
 
 ```sh
-make -j2 dist verify-dist VERSION=v1.0.0
-bin/gozen verify bin/dist/v1.0.0
+make -j2 dist verify-dist VERSION=v1.1.0
+bin/gozen verify bin/dist/v1.1.0
 ```
 
-同时指定 `dist` 和 `verify-dist` 时，即使 Make 并行执行，校验也会等待构建成功。单独运行 `make verify-dist VERSION=v1.0.0` 只检查已有目录，使用自定义路径时传入相同的 `DIST_DIR`。
+同时指定 `dist` 和 `verify-dist` 时，即使 Make 并行执行，校验也会等待构建成功。单独运行 `make verify-dist VERSION=v1.1.0` 只检查已有目录，使用自定义路径时传入相同的 `DIST_DIR`。
 
 框架默认构建 Web、App、worker 和 gozen 四个命令。生成项目构建已有的 `cmd/*_bff` 和 `cmd/worker`。旧项目缺少后者时仍可正常构建。每个命令各有四个目标。Linux 对应 `linux/amd64` 和 `linux/arm64`，macOS 对应 `darwin/amd64` 和 `darwin/arm64`。如需缩小范围，可在框架仓库中执行以下命令。
 
 ```sh
 bin/gozen build web app --targets linux/amd64,linux/arm64 --out bin/linux-only \
-  --version v1.0.0 --commit "$(git rev-parse --short HEAD)"
+  --version v1.1.0 --commit "$(git rev-parse --short HEAD)"
 bin/gozen verify bin/linux-only
 ```
 
@@ -85,20 +85,46 @@ bin/gozen verify bin/linux-only
 
 ## 命令与文件
 
-三个生成命令都支持 `--dir` 或 `-d` 指定项目根目录，默认值为当前目录。已有文件和同名模块或端会保留，冲突时命令返回非零状态。请在支持 `flock` 的 Unix 本地文件系统上运行。多个命令同时操作同一个项目时会依次执行，锁覆盖目录检查、分配端口、写入和失败回滚。进程结束会释放锁，无需清理锁文件。
+四个生成命令都支持 `--dir` 或 `-d` 指定项目根目录，默认值为当前目录。已有文件和同名模块或端会保留，冲突时命令返回非零状态。请在支持 `flock` 的 Unix 本地文件系统上运行。多个命令同时操作同一个项目时会依次执行，锁覆盖目录检查、分配端口、写入和失败回滚。进程结束会释放锁，无需清理锁文件。
 
 | 命令 | 生成结果与约束 |
 | --- | --- |
 | `gozen init example.com/shop` | 使用 Go 模块路径规则校验名称，支持 `example.com/shop/v2`。路径不能含独立的 `vendor` 段。生成 Web、App、Worker、Hello 示例、框架内部包、模型生成工具、测试、配置和 Makefile |
 | `gozen module order` | 生成 `internal/module/order` 下的模型、内存仓储、详情服务、构造函数和单测。名称使用小写字母和数字，以字母开头，并符合 Go 导入路径规则。关键字、保留目录名及 `aux`、`con`、`nul`、`com1` 等名称会被拒绝 |
 | `gozen bff admin --module order` | 接入上一步生成的模块，创建 `cmd/admin_bff`、应用工厂、端内 DTO、Handler、视图、路由、测试及配置。支持 `admin` 或 `admin_bff`，去掉后缀的名称须匹配 `^[a-z][a-z0-9]*$` |
+| `gozen middleware audit --shared` | 在 `internal/bff/middleware/audit.go` 创建公用中间件 |
+| `gozen middleware audit --bff admin` | 在已有的 `internal/bff/admin_bff/middleware/audit.go` 创建端内中间件。也可用 `--bff admin_bff` |
 | `gozen bff ops --port 9182` | 省略模块时接入内置 Hello 的 GET 和表单接口。新端复用现有进程管理、健康探针、校验、响应和 OpenAPI 实现 |
 
 `module` 命令只增加共享代码。已有端需要显式接入新模块，参考[新增共享业务模块](development.md#实战二--新增共享业务模块)。`bff --module` 使用生成的 `New`、`Detail` 和 `ErrNotFound` 契约，手工修改这些接口后需同步调整接入代码。新增模块使用示例业务码，扩展到更多业务时按[开发规范](standards.md)分配业务码并维护契约测试。
 
+## 生成业务中间件
+
+在上面的 shop 项目中执行以下命令。中间件名沿用模块的命名规则，`doc` 留作包说明。每次只能选一个作用域，同一作用域重复创建会报错并保留原文件。
+
+```sh
+"$gozen" middleware audit --shared
+"$gozen" middleware audit --bff admin
+```
+
+两个模板各提供一个放行请求的 `Audit() gin.HandlerFunc`。按业务需要修改，在 `internal/bff/admin_bff/router/router.go` 的导入块加入以下两行。
+
+```go
+local "example.com/shop/internal/bff/admin_bff/middleware"
+shared "example.com/shop/internal/bff/middleware"
+```
+
+在 `api.Use(deps.API...)` 之后、注册业务路由之前挂载。Web 端如需同一公用逻辑，只导入公用包并调用 `api.Use(shared.Audit())`。
+
+```go
+api.Use(shared.Audit(), local.Audit())
+```
+
+生成命令不会修改已有路由，框架的请求 ID、访问日志和异常恢复仍由 `httpkit` 提供。新项目和新增端会创建公用及端内的 `middleware/doc.go`，已有包说明和业务代码保持原样。旧项目可直接使用新版 CLI 补齐所选目录。
+
 ## 配置与端口
 
-新项目的 BFF 默认关闭 MySQL 和 Redis，仅 dev 启用文档。独立的 [Worker 和 Cron](worker.md) 使用自己的配置及 Redis 连接，按需启动。原框架仓库的 Web、App 配置保持原值。每个新端有自己的环境变量前缀，例如 `ADMIN_BFF_SERVER_ADDR`，PID 和日志按端名、环境分别放在 run 目录。
+新项目的 BFF 默认关闭 MySQL 和 Redis，仅 dev 启用文档。独立的 [Worker 和 Cron](worker.md) 使用自己的配置及 Redis 连接，按需启动。下表为独立项目的端口。框架仓库的 App 开发端口为 18081。每个新端有自己的环境变量前缀，例如 `ADMIN_BFF_SERVER_ADDR`，PID 和日志按端名、环境分别放在 run 目录。
 
 | 环境 | Web | App | 首个新增端 | 配置 |
 | --- | ---: | ---: | ---: | --- |
@@ -121,9 +147,21 @@ go test ./internal/generated/orders/...
 
 第一条命令仅打印参数。可用 `CONFIG_FILE` 显式指定配置文件，`TABLES` 支持逗号分隔，留空时会读取该库的所有表。
 
+## 按模块生成仓储
+
+v1.1.0 发布分支增加可选的 `MODULE`，框架和新生成的项目都可使用。假设已经启用 Web 的默认 MySQL 实例并提供了连接信息。
+
+```sh
+make gen-model MODULE=user TABLES=users,user_roles
+go test ./internal/module/user/...
+```
+
+生成器在 `internal/module/user` 下创建或更新 `model`、`query`、`repository`。若还需要 `gozen module user` 的示例服务，先创建模块，再生成仓储。新仓储不会自动替换内存示例。省略 `MODULE` 仍按数据库实例生成。见[仓储方法和事务示例](extensions.md#模块仓储)。
+
 ## 验证与维护
 
 - 在框架仓库执行 `make test-cli`。测试会在临时源码副本加入忽略文件，检查二进制和生成结果是否干净，验证跨进程端口分配与模型参数，再检查独立项目的依赖、编译、四个进程、路由隔离和文档开关。
+- 在框架仓库为 `INTEGRATION_MYSQL_DSN` 指定独立空测试库，执行 `make test-modelgen`。该测试创建并清理 `users`、`user_roles`、`events` 三张表，分别验证原模块路径和独立项目中的旧命令、多表生成、编译、CRUD 与事务回滚。也可通过 `make verify-release` 使用隔离容器。
 - 在框架仓库执行 `make test-tools`，实测源码链接变化和配置失败后的恢复、HTTP 响应更新、进程组退出、宿主环境隔离、并行构建与产物篡改。执行 `make -j2 dist verify-dist` 可检查完整构建矩阵。
 - 分发 CLI 前从干净的源码检出构建。[骨架文件清单](../skeleton.go)和[模板清单](../internal/scaffold/files.go)逐项列出允许嵌入的文件。新增框架文件时同步审核清单。已列入的文件使用构建时的内容，避免在这些文件中写入私有配置。
 - 在生成的项目执行 `make build` 编译全部 `cmd/*_bff` 和 `cmd/worker`，使用 `make test-race` 执行竞态检查。模型生成继续使用 `tools/modelgen`，按项目实际配置提供数据库和表名。

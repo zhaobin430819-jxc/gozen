@@ -38,6 +38,14 @@ func TestConfig(t *testing.T) {
 	if err != nil || cfg.Concurrency != 7 || cfg.Redis.Addr != "127.0.0.1:6412" || len(cfg.Schedules) != 1 || cfg.Retention != 24*time.Hour {
 		t.Fatal(cfg, err)
 	}
+	if !cfg.Banner.Enabled {
+		t.Fatal("未配置时应默认开启启动横幅")
+	}
+	write("banner: {enabled: false}\n")
+	cfg, err = LoadConfig(path)
+	if err != nil || cfg.Banner.Enabled {
+		t.Fatal("关闭启动横幅失败", err)
+	}
 }
 
 func TestSchedule(t *testing.T) {
