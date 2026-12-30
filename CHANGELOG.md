@@ -1,8 +1,10 @@
 # GoZen 更新记录
 
-## 未发布
+## v1.1.0
 
-### v1.1.0 发布验收中
+2026 年 12 月 30 日[正式发布](https://github.com/zhaobin430819-jxc/gozen/releases/tag/v1.1.0)。[PR #2](https://github.com/zhaobin430819-jxc/gozen/pull/2) 合并到 `main` 后，在合并提交 [`fa84456`](https://github.com/zhaobin430819-jxc/gozen/commit/fa84456a5caf4364dcbdf4b7990600337a8d010b) 上创建附注标签 `v1.1.0`。本次升级无需数据库迁移，详见[升级指南](UPGRADE.md)。
+
+### 主要变更
 
 - B15　框架和独立项目的 `make gen-model` 增加可选参数 `MODULE`，支持[模块仓储](docs/extensions.md#模块仓储)、完整复合主键和上下文事务。无主键表只生成新增和列表。省略 `MODULE` 保持按实例生成。
 - B16　新增 [`gozen middleware`](docs/cli.md#生成业务中间件)，通过 `--shared` 或 `--bff` 指定作用域。新项目及新增端初始化中间件包，路由显式注册。
@@ -10,18 +12,21 @@
 - BFF、Worker 和 Cron 支持[启动横幅](README.md#启动横幅)。在项目根目录编辑 `banner.txt`，按服务和环境设置 `banner.enabled`。新项目包含横幅示例。
 - `make package` 固定打包框架的四个入口，避免把开发机额外生成的 BFF 带入归档。普通 `make dist` 仍构建项目中的全部命令。
 
-### v1.1.0 发布分支本地验收
+### v1.1.0 发布验收
 
-基于 v1.0.0 提交 `08e85c4` 的候选快照，构建标识 `v1.1.0 / 08e85c4-dirty`。环境为 macOS arm64、Apple M5、Go 1.27.5、Docker Compose v5.0.2。未打标签，正式归档仍需在标签工作流完成后复验。
+[发布分支](https://github.com/zhaobin430819-jxc/gozen/actions/runs/52650361957)、[PR](https://github.com/zhaobin430819-jxc/gozen/actions/runs/52652459519)、[主分支](https://github.com/zhaobin430819-jxc/gozen/actions/runs/52653988502)和[标签](https://github.com/zhaobin430819-jxc/gozen/actions/runs/52655445728)的 CI 均通过。从 GitHub Release 重新下载的四个附件与验收文件逐字节一致。此次发布未执行生产部署。
+
+正式归档 `gozen-v1.1.0.tar.gz` 的 SHA-256 为 `8477e3122061005954e4e61a0cda5eeab7a41fcdeb22557c4deb0910fee04131`。参阅[附件校验文件](https://github.com/zhaobin430819-jxc/gozen/releases/download/v1.1.0/checksums.txt)和[程序清单](https://github.com/zhaobin430819-jxc/gozen/releases/download/v1.1.0/SHA256SUMS)。
 
 | 项目 | 验收结果 |
 | --- | --- |
 | 源码与命令 | `go mod tidy -diff`、`make lint test-race build build-cli test-standalone test-cli test-tools` 通过。覆盖独立构建、业务路由隔离、热重载、进程组清理和篡改检测 |
-| 性能 | [同机交替复测](docs/benchmarks.md#v110-发布分支复测)对照 v1.0.0，三个场景的分配次数和字节数一致，未观察到耗时回退 |
+| 性能 | 发布分支与 v1.0.0 [同机交替复测](docs/benchmarks.md#v110-发布分支复测)，三个场景的分配次数和字节数一致，未观察到耗时回退。另附[标签 CI 基准记录](https://github.com/zhaobin430819-jxc/gozen/releases/download/v1.1.0/benchmark.txt) |
 | 升级与回退 | `make test-upgrade` 通过。以 v0.4.2、v1.0.0-rc.1、v1.0.0 为基线，分别验证旧项目创建中间件和第三端、双端使用原生产配置升级与回退。演练关闭外部依赖 |
 | 容器联调 | 部署 Compose 配置校验和 `make verify-release` 通过。验证双端探针、生产文档关闭、优雅停止、Goose 迁移与回退、MySQL 8.4.4 主从故障恢复、Redis 7.4.2、Worker、Cron、OTLP 和两种模型生成方式 |
 | 故障清理 | 单独执行 `sh integration/verify.sh --fail-after-start`，返回预期退出码 42，临时容器、网络、卷、镜像和工作目录清理检查通过 |
-| 四平台归档 | `make package` 通过。解包复核 SHA256SUMS、16 个程序的版本和提交，以及四个平台各三份生产配置。Linux 使用本机 Docker，amd64 使用兼容环境，配置只做离线校验 |
+| 四平台归档 | Linux、macOS 的 amd64 和 arm64 共 16 个程序均通过清单、版本和提交校验。用 Go 1.27.5、标签源码与原构建时间重建，16 个程序逐字节一致 |
+| 运行验证 | 四平台的 8 个 BFF 均通过双探针和 Hello 请求，12 项生产配置离线校验通过。验证主机为 macOS arm64，Linux 使用 Docker，amd64 使用兼容环境 |
 | 洁净安装 | 从包内 CLI 创建独立预约项目并验证真实 HTTP 请求。另建独立项目生成两种中间件、第三端与三张表的仓储，验证重复创建保护、CRUD、复合主键与事务回滚 |
 
 ## v1.0.0

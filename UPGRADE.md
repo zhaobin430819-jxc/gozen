@@ -1,15 +1,36 @@
 # GoZen 升级指南
 
-## 从 v1.0.0 升级至 v1.1.0（未发布）
+## 从 v1.0.0 升级至 v1.1.0
+
+[v1.1.0 正式版](https://github.com/zhaobin430819-jxc/gozen/releases/tag/v1.1.0) 于 2026 年 12 月 30 日发布。本次升级无需数据库迁移。升级前请保留当前二进制、配置、环境变量、启动参数和独立项目的业务改动。
+
+### 校验发布包
+
+将发布页的 `gozen-v1.1.0.tar.gz`、`checksums.txt`、`SHA256SUMS` 和 `benchmark.txt` 下载到同一个空目录。对照[发布记录](CHANGELOG.md#v110-发布验收)中的归档摘要，在该目录执行以下命令，依次校验附件和解包后的 16 个程序。
+
+```sh
+shasum -a 256 -c checksums.txt &&
+  tar -xzf gozen-v1.1.0.tar.gz &&
+  (cd v1.1.0 && shasum -a 256 -c SHA256SUMS)
+```
+
+选择与部署平台匹配的子目录，分别运行 `gozen`、`web_bff`、`app_bff` 和 `worker` 的 `version` 命令。版本应为 `v1.1.0`，提交应为 `fa84456a5caf4364dcbdf4b7990600337a8d010b`。发布包不含运行配置，请使用部署环境的配置和环境变量对三个服务分别执行 `config validate --env prod`。
+
+### 旧项目与配置
 
 - 旧项目可以直接使用新版 CLI 创建[业务中间件](docs/cli.md#生成业务中间件)和新增端。创建文件后需要显式挂载，原有业务路由不会变化。
 - 旧项目的模型工具随项目源码维护。需要 `MODULE` 时，用新版 CLI 在空目录按原 Go 模块路径生成对照项目，合并 `tools/modelgen`、`internal/pkg/codegen`、Makefile 的 `gen-model` 目标和 go.mod 中 `golang.org/x/mod` 的直接依赖。执行 `go mod tidy` 并审阅差异。原命令参数继续可用。按[模块仓储](docs/extensions.md#模块仓储)生成后编译测试，再把仓储接入业务。
-- 框架仓库的 App 开发端口由 8181 改为 18081。更新本地调用地址，或通过 `APP_BFF_SERVER_ADDR=127.0.0.1:8181` 保持旧端口。若曾使用共用 PID 路径，先用原配置停止后台进程，再切换按环境拆分的运行目录。独立项目端口不变。
-- 本次生成能力不要求数据库迁移。回退时还原仓储调用、中间件注册、生成文件与工具改动。用 `make test-upgrade VERSION=v1.1.0` 从 v0.4.2、v1.0.0-rc.1 和 v1.0.0 分别演练旧项目增量生成及双端升级回退。
+- 框架仓库的 App 开发端口由 8181 改为 18081，test 和 prod 分别使用 8281 和 8381。更新本地调用地址，或通过 `APP_BFF_SERVER_ADDR=127.0.0.1:8181` 保持旧开发端口。若曾共用 PID 路径，先用原配置停止后台进程，再切换到按环境隔离的 PID 和日志目录。独立项目端口不变。
 
 ### 启动横幅
 
 旧配置可直接使用，缺省时开启 [GoZen 启动横幅](README.md#启动横幅)。希望保持原有控制台输出时，在相应服务的 YAML 中设置 `banner.enabled: false`，或使用对应的环境变量。需要自定义时，把 `banner.txt` 放在服务的工作目录。回退到旧程序前移除新增的 `banner` 配置块，避免旧版严格校验拒绝未知字段。
+
+### 升级与回退演练
+
+正式包已通过从 v0.4.2、v1.0.0-rc.1 和 v1.0.0 升级及回退的验证。要从源码复现，请在包含这三个历史标签的 v1.1.0 源码根目录执行 `make test-upgrade VERSION=v1.1.0 COMMIT="$(git rev-parse HEAD)"`。演练使用独立临时目录和回环端口，关闭 MySQL 和 Redis。
+
+实际升级时逐端替换 Web 和 App，核对 `status`、`/healthz`、`/readyz` 和业务请求。回退时恢复原二进制和配置，还原仓储调用、中间件注册、生成文件与工具改动，再复查探针和业务请求。
 
 ## 从 v1.0.0-rc.1 或 v0.4.2 升级至 v1.0.0
 

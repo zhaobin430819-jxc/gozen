@@ -1,16 +1,18 @@
 # GoZen · Gin 双 BFF 框架
 
-[v1.0.0 更新记录](CHANGELOG.md) · [升级指南](UPGRADE.md) · [GoZen CLI](docs/cli.md) · [运行时配置更新](docs/reload.md)
+[v1.1.0 更新记录](CHANGELOG.md#v110) · [升级指南](UPGRADE.md) · [GoZen CLI](docs/cli.md) · [运行时配置更新](docs/reload.md)
 
 Go module 为 `gozen.com/framework`。Web、App 分别编译成独立的 Unix 可执行文件，各自管理配置、连接池、HTTP 服务、PID 和日志。两个进程各自注册健康探针和 Hello 接口，通过进程内调用复用同一套问候服务。
 
 [GoZen 扩展指南](docs/extensions.md) 包含多文件配置、命名数据源、缓存、生命周期、HTTP 客户端、OpenAPI、代码生成和追踪示例。使用 dev 配置启动后，可访问 [Web 接口文档](http://127.0.0.1:8180/docs) 或 [App 接口文档](http://127.0.0.1:18081/docs)。
 
-**v1.0.0 正式版**　[支持范围及弃用规则](docs/compatibility.md) · [独立预约示例](examples/booking/README.md) · [性能基线](docs/benchmarks.md)
+## [v1.1.0 正式版](https://github.com/zhaobin430819-jxc/gozen/releases/tag/v1.1.0)
 
-在仓库根目录执行 `make test-example` 验证独立预约项目，执行 `make bench` 测量双端请求。包含 v0.4.2、v1.0.0-rc.1 和 v1.0.0 标签的检出目录可执行 `make test-upgrade VERSION=v1.1.0` 演练升级与回退。
+GoZen v1.1.0 于 2026 年 12 月 30 日发布。[四平台发布包](https://github.com/zhaobin430819-jxc/gozen/releases/download/v1.1.0/gozen-v1.1.0.tar.gz)包含 Linux 和 macOS 的 amd64、arm64 版本，每个平台提供 `gozen`、`web_bff`、`app_bff` 和 `worker`。使用前请先[校验发布包](UPGRADE.md#校验发布包)。
 
-**v1.1.0 发布验收中**　`make gen-model MODULE=user TABLES=users,user_roles` 可生成[模块仓储](docs/extensions.md#模块仓储)。`gozen middleware audit --shared` 和 `gozen middleware audit --bff web` 可创建[公用及端内中间件](docs/cli.md#生成业务中间件)。
+`make gen-model MODULE=user TABLES=users,user_roles` 可生成[模块仓储](docs/extensions.md#模块仓储)。`gozen middleware audit --shared` 和 `gozen middleware audit --bff web` 可创建[公用及端内中间件](docs/cli.md#生成业务中间件)。
+
+在仓库根目录执行 `make test-example` 验证[独立预约示例](examples/booking/README.md)，执行 `make bench` 测量[双端性能](docs/benchmarks.md)。参阅[支持范围及弃用规则](docs/compatibility.md)和[升级与回退演练](UPGRADE.md#升级与回退演练)。
 
 ## 开发文档导航
 
